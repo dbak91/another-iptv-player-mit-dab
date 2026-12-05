@@ -1,0 +1,91 @@
+# Another IPTV Player — Android & Fire TV (MIT Fork)
+
+A free, open-source native Android and Fire TV IPTV player for Xtream Codes and M3U/M3U8 playlists — live TV, movies, and series. No analytics, no telemetry, no ads.
+
+This repository (`dbak91/another-iptv-player-mit-dab`) is an Android-only MIT fork of [`bsogulcan/another-iptv-player`](https://github.com/bsogulcan/another-iptv-player) with UX improvements and Fire TV bug fixes.
+
+> **Note:** Not an IPTV provider — it hosts, sells, and distributes nothing. Bring your own Xtream Codes credentials or M3U/M3U8 playlist (URL or local file).
+
+---
+
+## Screenshots
+
+| Home Dashboard (Default Background) | Home Dashboard (Preset Background) |
+| :---: | :---: |
+| ![Home Dashboard with default background](screenshots/home-default.jpg) | ![Home Dashboard with cartoon trophy preset](screenshots/home-preset-trophies.jpg) |
+
+| Background Picker & Crop | Category Ordering |
+| :---: | :---: |
+| ![Background image picker dialog](screenshots/background-picker.jpg) | ![Category order dialog](screenshots/category-order.jpg) |
+
+---
+
+## Enhancements & Bug Fixes
+
+### Enhancements
+- **Live TV category custom sort ordering** — reorder categories so your favourites appear first.
+- **Custom backgrounds & presets** — add your own background image (with pan/zoom crop) or choose from built-in presets.
+- **Staggered search filtering** — avoids re-filtering on every keystroke to keep older Firesticks smooth (filtering begins at the 4th character and updates every 2 additional characters).
+
+### Bug Fixes
+- **Fire TV D-pad navigation** — fixed remote navigation in the Movies, Series, and playlist setup screens.
+- **Black screen on some videos** — fixed playback / hardware-codec fallback handling for older pre-4K Max Firesticks.
+
+---
+
+## Features
+
+- **Sources** — Xtream Codes (server URL, username, password) and M3U/M3U8 (remote URL or local file); add, edit, and switch between multiple playlists.
+- **Content** — Live TV, movies, and series with rich detail views, stepped text search, recently added, and custom category ordering.
+- **Playback** — Native `libmpv` engine (JNI): HDR tone-mapping, hardware/software codec fallback detection, PiP, background audio, offline downloads, continue watching, auto play next, touch gestures, and aspect-ratio modes.
+- **TV & Remote** — Phone/Tablet and TV / Fire Stick mode with D-pad focus navigation across playlists, forms, browsing, and playback.
+- **Tracks & Subtitles** — Per-item video/audio/subtitle memory; subtitle styling, timing offset, and external `.srt`.
+- **Appearance** — Customizable background image (built-in presets or device image picker with pan/zoom crop).
+- **Privacy** — 10+ languages, no ads, no analytics, no tracking.
+
+---
+
+## Building Android (`apps/android`)
+
+1. Stage prebuilt `libmpv` `.so` libraries under `apps/android/app/src/main/jniLibs/<abi>/` (`arm64-v8a`, `armeabi-v7a`, `x86_64`):
+   ```bash
+   make -C apps/android/Vendor/libmpv-android
+   ```
+2. Ensure `apps/android/local.properties` points `sdk.dir` to your Android SDK (Android Studio generates this automatically).
+3. Build and run unit tests:
+   ```bash
+   cd apps/android
+   ./gradlew :app:testDebugUnitTest :app:assembleDebug   # gradlew.bat on Windows
+   ```
+4. Install on an Android device or Fire TV via ADB:
+   ```bash
+   adb install -r apps/android/app/build/outputs/apk/debug/app-debug.apk
+   ```
+
+---
+
+## Repository Layout
+
+- `apps/android/` — Native Kotlin + Jetpack Compose Android / Fire TV app
+- `screenshots/` — App screenshots referenced in this README
+- `shared/` — API contract docs and Xtream/M3U test fixtures
+- `.github/` — Android CI workflow (`build-android.yml`)
+
+---
+
+## Links & Acknowledgements
+
+- Upstream project: https://github.com/bsogulcan/another-iptv-player
+- Website and user guides: https://another-iptv-player.com
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Privacy policy: [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
+
+Name inspired by [Another Redis Desktop Manager](https://github.com/qishibo/AnotherRedisDesktopManager).  
+`libmpv` Android binaries built via media-kit's [`libmpv-android-video-build`](https://github.com/media-kit/libmpv-android-video-build).  
+Xtream Codes API behavior documented by [JUL1EN094](https://github.com/AndreyPavlenko/Fermata/discussions/434).
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE). Use only with a legal IPTV service you are authorized to access.
