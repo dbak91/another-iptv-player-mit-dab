@@ -7,12 +7,17 @@ telemetry, no ads.
 
 This repository (`dbak91/another-iptv-player-mit-dab`) is an Android-only MIT
 fork of `bsogulcan/another-iptv-player`
-(`https://github.com/bsogulcan/another-iptv-player`) with a couple of UX imrpovements and bug fixes.
+(`https://github.com/bsogulcan/another-iptv-player`) with a couple of UX improvements and bug fixes.
 
 Enhancements:
 - Live Tv channel category custom sort ordering so you can put your favourite first.
 - Ability to add your own background image or choose from 3 open chimpanzee presets.
-- Staggered search filtering so that it no longer attempts to refilter for every character types which can cause laggy UI on older firesticks. the behavour is now no.filtering until 4th character typed and then refilter only every 2 more characters.
+- Staggered search filtering so that it no longer attempts to refilter for every character typed which can cause laggy UI on older firesticks. The behavour is now no filtering until 4th character typed and then refilter only after 2 more characters.
+
+Bug fixes
+- Firestick could not move around on Movies or Series sections
+- Black screen on some videos. Older pre-4k max f
+
 
 Not an IPTV provider: it hosts, sells, and distributes nothing. Bring your own
 Xtream Codes credentials or M3U/M3U8 playlist (URL or local file).
