@@ -1,0 +1,77 @@
+Another IPTV Player (MIT Fork)
+==============================
+
+A free, open-source IPTV player for Xtream Codes and M3U/M3U8 playlists —
+live TV, movies, and series. No analytics, no telemetry.
+
+This repository (`dbak91/another-iptv-player-mit-dab`) is a clean MIT fork of
+`bsogulcan/another-iptv-player` (`https://github.com/bsogulcan/another-iptv-player`),
+including Android / Fire TV improvements and neutral open-source branding.
+
+Not an IPTV provider: it hosts, sells, and distributes nothing. Bring your own
+Xtream Codes credentials or M3U/M3U8 playlist (URL or local file).
+
+
+Features
+--------
+
+* Sources       — Xtream Codes (server URL, username, password) and M3U/M3U8
+                  (remote URL or local file); add, edit, and switch between
+                  multiple playlists.
+* Content       — live TV, movies, series with rich detail views, stepped text
+                  search, recently added, and custom category ordering.
+* Playback      — mpv engine: HDR tone-mapping, software fallback detection,
+                  PiP, background audio, offline downloads, continue watching,
+                  auto play next, gestures, aspect-ratio modes.
+* TV & Remote   — Phone/Tablet and TV / Fire Stick mode with D-pad focus
+                  navigation across playlists, forms, browsing, and playback.
+* Tracks & subs — per-item video/audio/subtitle memory; subtitle styling,
+                  timing offset, external .srt.
+* Appearance    — customizable background image (built-in neutral presets or
+                  device picker with pan/zoom crop).
+* App           — 10+ languages, no ads, no tracking.
+
+
+Building Android (`apps/android`)
+---------------------------------
+
+1. Stage prebuilt `libmpv` `.so` libraries under
+   `apps/android/app/src/main/jniLibs/<abi>/` (`arm64-v8a`, `armeabi-v7a`,
+   `x86_64`) and configure your Android SDK in `apps/android/local.properties`.
+2. Build and run unit tests:
+   cd apps/android
+   ./gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+3. Install the debug APK and add your own Xtream Codes server or M3U/M3U8
+   playlist from the Playlists screen.
+
+
+Links
+-----
+
+* Upstream repository:     https://github.com/bsogulcan/another-iptv-player
+* Website and user guides: https://another-iptv-player.com
+* Engineering docs:        shared/docs
+* Contributing:            CONTRIBUTING.md
+
+
+Acknowledgements
+----------------
+
+Upstream project by bsogulcan (`https://github.com/bsogulcan/another-iptv-player`).
+
+Name inspired by Another Redis Desktop Manager
+(https://github.com/qishibo/AnotherRedisDesktopManager).
+
+Flutter playback via media_kit (https://github.com/media-kit/media-kit).
+
+Xtream Codes API behavior documented by JUL1EN094
+(https://github.com/AndreyPavlenko/Fermata/discussions/434).
+
+Thanks to ls-hidden and mode0192 for issues, PRs, and testing.
+
+
+License
+-------
+
+MIT License — see LICENSE. Use only with a legal IPTV service you are
+authorized to access.
