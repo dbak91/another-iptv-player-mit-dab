@@ -12,20 +12,13 @@
 *.iws
 .idea/
 .atom/
-# .vscode/ kasıtlı izinli (launch/tasks paylaşılabilir)
 
 # Environment variables
 .env
 .env.local
 .env.*.local
 
-# Node / docs (vitepress)
-node_modules/
-docs/.vitepress/cache/
-docs/.vitepress/dist/
-
-# Per-app gitignore'lar kendi dizinlerinde:
-#   apps/flutter/.gitignore
-#   apps/apple/.gitignore   (ileride)
-#   apps/android/.gitignore (ileride)
-#   apps/windows/.gitignore (ileride)
+# Android build / local files (also covered in apps/android/.gitignore)
+apps/android/local.properties
+apps/android/keystore.properties
+apps/android/.kotlin/
