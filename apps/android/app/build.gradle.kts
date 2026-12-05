@@ -18,7 +18,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.android.anotheriptvplayer"
+        applicationId = "dev.android.anotheriptvplayer.mit"
         // 22 = Fire OS 5 (Fire TV Stick 2nd gen). libmpv is built for API 21.
         minSdk = 22
         targetSdk = 36
