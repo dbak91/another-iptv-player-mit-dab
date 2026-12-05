@@ -10,9 +10,13 @@ This repository (`dbak91/another-iptv-player-mit-dab`) is an Android-only MIT fo
 
 ## Screenshots
 
-| Home Dashboard (Default Background) | Home Dashboard (Preset Background) |
-| :---: | :---: |
-| ![Home Dashboard with default background](screenshots/home-default.jpg) | ![Home Dashboard with cartoon trophy preset](screenshots/home-preset-trophies.jpg) |
+| Home Dashboard (Default Background) |
+| :---: |
+| ![Home Dashboard with default background](screenshots/home-default.jpg) |
+
+| Home Dashboard (Preset Background) |
+| :---: |
+| ![Home Dashboard with cartoon trophy preset](screenshots/home-preset-trophies.jpg) |
 
 | Background Picker & Crop | Category Ordering |
 | :---: | :---: |
