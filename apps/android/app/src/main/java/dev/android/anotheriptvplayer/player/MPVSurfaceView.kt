@@ -34,6 +34,9 @@ fun MPVSurfaceView(
 ) {
     val w by player.videoDisplayWidth.collectAsState()
     val h by player.videoDisplayHeight.collectAsState()
+    val isPaused by player.isPaused.collectAsState()
+    val isCompleted by player.isCompleted.collectAsState()
+    val keepScreenOn = !isPaused && !isCompleted
 
     val aspect = if (w > 0 && h > 0) w.toFloat() / h.toFloat() else 16f / 9f
 
@@ -72,6 +75,11 @@ fun MPVSurfaceView(
                         }
                     })
                 }
+            },
+            update = { view ->
+                // Suppress the system / Fire TV screensaver while video is actively
+                // playing, while still allowing it to engage when paused or completed.
+                view.keepScreenOn = keepScreenOn
             },
             // `fillMaxSize` inside an `aspectRatio` box: aspectRatio sets
             // the container's bounds to match the video's aspect, fillMaxSize

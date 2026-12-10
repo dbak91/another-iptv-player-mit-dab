@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.android.anotheriptvplayer.AnotherIptvPlayerApp
 import dev.android.anotheriptvplayer.R
+import dev.android.anotheriptvplayer.data.BackgroundMode
 import dev.android.anotheriptvplayer.data.DefaultXtreamConfig
 import dev.android.anotheriptvplayer.data.PlaylistContentStore
 import dev.android.anotheriptvplayer.model.Playlist
@@ -131,13 +132,28 @@ fun PlaylistSettingsBody(
     var showBackgroundPicker by remember { mutableStateOf(false) }
     var showBackgroundCrop by remember { mutableStateOf(false) }
     var showPresetPicker by remember { mutableStateOf(false) }
+    var showRotationPicker by remember { mutableStateOf(false) }
+    var pendingFileSlotIndex by remember { mutableStateOf<Int?>(null) }
+    var presetSlotIndex by remember { mutableStateOf<Int?>(null) }
+    var cropSlotIndex by remember { mutableStateOf<Int?>(null) }
 
     val backgroundStore = (context.applicationContext as AnotherIptvPlayerApp).backgroundStore
     val pickBackground = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent(),
     ) { uri ->
+        val slotIndex = pendingFileSlotIndex
+        pendingFileSlotIndex = null
         if (uri != null) scope.launch {
-            if (backgroundStore.setFromUri(uri)) showBackgroundCrop = true
+            if (slotIndex != null) {
+                if (backgroundStore.setRotationSlotFromUri(slotIndex, uri)) {
+                    cropSlotIndex = slotIndex
+                    showRotationPicker = false
+                    showBackgroundCrop = true
+                }
+            } else if (backgroundStore.setFromUri(uri)) {
+                cropSlotIndex = null
+                showBackgroundCrop = true
+            }
         }
     }
 
@@ -178,13 +194,25 @@ fun PlaylistSettingsBody(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-            // Appearance: preset backgrounds plus the system file picker.
+            val backgroundMode by backgroundStore.mode.collectAsStateWithLifecycle()
+            val currentBackground by backgroundStore.background.collectAsStateWithLifecycle()
+            val currentFocus by backgroundStore.focus.collectAsStateWithLifecycle()
+            val currentZoom by backgroundStore.zoom.collectAsStateWithLifecycle()
+            val rotationSlots by backgroundStore.rotationSlots.collectAsStateWithLifecycle()
+            val rotationIntervalSeconds by backgroundStore.rotationIntervalSeconds.collectAsStateWithLifecycle()
+            val activeRotationCount = rotationSlots.count { it != null }
+
+            // Appearance: static background or 2–4 image rotation.
             SettingsCard(title = "Appearance") {
                 ListItem(
                     headlineContent = { Text("Background image") },
                     supportingContent = {
                         Text(
-                            "Choose a preset or pick a picture from your device.",
+                            if (backgroundMode == BackgroundMode.ROTATION) {
+                                "Rotating between $activeRotationCount images."
+                            } else {
+                                "Choose a static image or a 2–4 image rotation."
+                            },
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
@@ -196,37 +224,69 @@ fun PlaylistSettingsBody(
                 )
             }
 
-            val currentBackground by backgroundStore.background.collectAsStateWithLifecycle()
-            val currentFocus by backgroundStore.focus.collectAsStateWithLifecycle()
-            val currentZoom by backgroundStore.zoom.collectAsStateWithLifecycle()
             if (showBackgroundCrop) {
-                currentBackground?.let { model ->
-                    BackgroundCropDialog(
-                        model = model,
-                        initialX = currentFocus.first,
-                        initialY = currentFocus.second,
-                        initialZoom = currentZoom,
-                        onSave = { x, y, zoom ->
-                            backgroundStore.setCrop(x, y, zoom)
-                            showBackgroundCrop = false
-                        },
-                        onDismiss = { showBackgroundCrop = false },
-                    )
+                val targetSlotIndex = cropSlotIndex
+                if (targetSlotIndex != null) {
+                    val slot = rotationSlots.getOrNull(targetSlotIndex)
+                    if (slot != null) {
+                        BackgroundCropDialog(
+                            model = slot.toDisplayModel(),
+                            initialX = slot.focusX,
+                            initialY = slot.focusY,
+                            initialZoom = slot.zoom,
+                            onSave = { x, y, zoom ->
+                                backgroundStore.setRotationSlotCrop(targetSlotIndex, x, y, zoom)
+                                cropSlotIndex = null
+                                showBackgroundCrop = false
+                                showRotationPicker = true
+                            },
+                            onDismiss = {
+                                cropSlotIndex = null
+                                showBackgroundCrop = false
+                                showRotationPicker = true
+                            },
+                        )
+                    } else {
+                        cropSlotIndex = null
+                        showBackgroundCrop = false
+                        showRotationPicker = true
+                    }
+                } else {
+                    currentBackground?.let { model ->
+                        BackgroundCropDialog(
+                            model = model,
+                            initialX = currentFocus.first,
+                            initialY = currentFocus.second,
+                            initialZoom = currentZoom,
+                            onSave = { x, y, zoom ->
+                                backgroundStore.setCrop(x, y, zoom)
+                                showBackgroundCrop = false
+                            },
+                            onDismiss = { showBackgroundCrop = false },
+                        )
+                    }
                 }
             }
 
             if (showBackgroundPicker) {
                 BackgroundPickerDialog(
+                    isRotationActive = backgroundMode == BackgroundMode.ROTATION,
                     onDefault = {
                         scope.launch { backgroundStore.clear() }
                         showBackgroundPicker = false
                     },
                     onFromPresets = {
+                        presetSlotIndex = null
                         showBackgroundPicker = false
                         showPresetPicker = true
                     },
-                    onAdjustCrop = if (currentBackground != null) {
+                    onRotation = {
+                        showBackgroundPicker = false
+                        showRotationPicker = true
+                    },
+                    onAdjustCrop = if (backgroundMode == BackgroundMode.STATIC && currentBackground != null) {
                         {
+                            cropSlotIndex = null
                             showBackgroundPicker = false
                             showBackgroundCrop = true
                         }
@@ -234,6 +294,7 @@ fun PlaylistSettingsBody(
                         null
                     },
                     onFromFiles = {
+                        pendingFileSlotIndex = null
                         showBackgroundPicker = false
                         pickBackground.launch("image/*")
                     },
@@ -241,19 +302,74 @@ fun PlaylistSettingsBody(
                 )
             }
 
+            if (showRotationPicker) {
+                BackgroundRotationDialog(
+                    slots = rotationSlots,
+                    intervalSeconds = rotationIntervalSeconds,
+                    isRotationActive = backgroundMode == BackgroundMode.ROTATION,
+                    onIntervalChange = { backgroundStore.setRotationIntervalSeconds(it) },
+                    onPickFileForSlot = { index ->
+                        pendingFileSlotIndex = index
+                        pickBackground.launch("image/*")
+                    },
+                    onPickPresetForSlot = { index ->
+                        presetSlotIndex = index
+                        showRotationPicker = false
+                        showPresetPicker = true
+                    },
+                    onUseDefaultForSlot = { index ->
+                        scope.launch { backgroundStore.setRotationSlotDefault(index) }
+                    },
+                    onCropSlot = { index ->
+                        cropSlotIndex = index
+                        showRotationPicker = false
+                        showBackgroundCrop = true
+                    },
+                    onClearSlot = { index ->
+                        scope.launch { backgroundStore.clearRotationSlot(index) }
+                    },
+                    onResetDefaults = {
+                        scope.launch { backgroundStore.resetRotationToDefaults() }
+                    },
+                    onConfirmRotation = {
+                        backgroundStore.setMode(BackgroundMode.ROTATION)
+                        showRotationPicker = false
+                    },
+                    onDismiss = {
+                        showRotationPicker = false
+                        if (backgroundMode != BackgroundMode.ROTATION) {
+                            showBackgroundPicker = true
+                        }
+                    },
+                )
+            }
+
             if (showPresetPicker) {
+                val targetSlot = presetSlotIndex
                 BackgroundPresetDialog(
                     presets = backgroundStore.presets,
                     onPreset = { uri ->
                         scope.launch {
-                            backgroundStore.setPreset(uri)
+                            if (targetSlot != null) {
+                                backgroundStore.setRotationSlotPreset(targetSlot, uri)
+                                presetSlotIndex = null
+                                cropSlotIndex = targetSlot
+                            } else {
+                                backgroundStore.setPreset(uri)
+                                cropSlotIndex = null
+                            }
                             showBackgroundCrop = true
                         }
                         showPresetPicker = false
                     },
                     onDismiss = {
                         showPresetPicker = false
-                        showBackgroundPicker = true
+                        if (targetSlot != null) {
+                            presetSlotIndex = null
+                            showRotationPicker = true
+                        } else {
+                            showBackgroundPicker = true
+                        }
                     },
                 )
             }

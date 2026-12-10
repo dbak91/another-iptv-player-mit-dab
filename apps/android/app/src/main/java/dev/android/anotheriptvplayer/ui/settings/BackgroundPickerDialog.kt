@@ -21,11 +21,13 @@ import dev.android.anotheriptvplayer.R
 import dev.android.anotheriptvplayer.ui.components.tvClickable
 import dev.android.anotheriptvplayer.ui.components.tvFocusBorder
 
-/** First step: choose where the background comes from. */
+/** First step: choose where the background comes from (single static image or 2–4 image rotation). */
 @Composable
 fun BackgroundPickerDialog(
+    isRotationActive: Boolean,
     onFromFiles: () -> Unit,
     onFromPresets: () -> Unit,
+    onRotation: () -> Unit,
     onDefault: () -> Unit,
     onAdjustCrop: (() -> Unit)?,
     onDismiss: () -> Unit,
@@ -44,13 +46,22 @@ fun BackgroundPickerDialog(
                 TextButton(onClick = onFromPresets, modifier = buttonModifier) {
                     Text("Choose from presets")
                 }
+                TextButton(onClick = onRotation, modifier = buttonModifier) {
+                    Text(
+                        if (isRotationActive) {
+                            "Rotating background (2–4 images) • Active"
+                        } else {
+                            "Rotating background (2–4 images)"
+                        },
+                    )
+                }
                 if (onAdjustCrop != null) {
                     TextButton(onClick = onAdjustCrop, modifier = buttonModifier) {
                         Text("Adjust current image")
                     }
                 }
                 TextButton(onClick = onDefault, modifier = buttonModifier) {
-                    Text("Use default")
+                    Text("Use static default image")
                 }
             }
         },
