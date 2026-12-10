@@ -7,57 +7,26 @@ import org.junit.Test
 class BackgroundStoreRotationTest {
 
     @Test
-    fun defaultSlotSpecsPickTaggedDefaultRotationImagesFirst() {
+    fun defaultSlotSpecsStartWithBundledDefaultFollowedByChimpPresets() {
         val presets = listOf(
             "file:///android_asset/backgrounds/aurora_slate.webp",
             "file:///android_asset/backgrounds/chimp_grass.jpg",
-            "file:///android_asset/backgrounds/default_rotation_1.jpg",
-            "file:///android_asset/backgrounds/default_rotation_2.jpg",
-            "file:///android_asset/backgrounds/default_rotation_3.jpg",
-            "file:///android_asset/backgrounds/default_rotation_4.jpg",
+            "file:///android_asset/backgrounds/chimp_log.jpg",
+            "file:///android_asset/backgrounds/chimp_rocks.jpg",
             "file:///android_asset/backgrounds/midnight_navy.webp",
         )
 
         val slots = BackgroundStore.buildDefaultSlotSpecs(presets)
 
         assertEquals(4, slots.size)
-        assertEquals(
-            listOf(
-                "file:///android_asset/backgrounds/default_rotation_1.jpg",
-                "file:///android_asset/backgrounds/default_rotation_2.jpg",
-                "file:///android_asset/backgrounds/default_rotation_3.jpg",
-                "file:///android_asset/backgrounds/default_rotation_4.jpg",
-            ),
-            slots.map { it?.value },
-        )
+        assertEquals(BackgroundStore.TYPE_DEFAULT, slots[0]?.type)
+        assertEquals("file:///android_asset/backgrounds/chimp_grass.jpg", slots[1]?.value)
+        assertEquals("file:///android_asset/backgrounds/chimp_log.jpg", slots[2]?.value)
+        assertEquals("file:///android_asset/backgrounds/chimp_rocks.jpg", slots[3]?.value)
     }
 
     @Test
-    fun defaultSlotSpecsPickFirstFourPresetsWhenUntagged() {
-        val presets = listOf(
-            "file:///android_asset/backgrounds/aurora_slate.webp",
-            "file:///android_asset/backgrounds/chimp_grass.jpg",
-            "file:///android_asset/backgrounds/chimp_log.jpg",
-            "file:///android_asset/backgrounds/chimp_rocks.jpg",
-            "file:///android_asset/backgrounds/deep_carbon.webp",
-        )
-
-        val slots = BackgroundStore.buildDefaultSlotSpecs(presets)
-
-        assertEquals(4, slots.size)
-        assertEquals(
-            listOf(
-                "file:///android_asset/backgrounds/aurora_slate.webp",
-                "file:///android_asset/backgrounds/chimp_grass.jpg",
-                "file:///android_asset/backgrounds/chimp_log.jpg",
-                "file:///android_asset/backgrounds/chimp_rocks.jpg",
-            ),
-            slots.map { it?.value },
-        )
-    }
-
-    @Test
-    fun defaultSlotSpecsFallbackToBundledDefaultWhenFewerThanFourPresets() {
+    fun defaultSlotSpecsFallbackToFirstPresetsWhenNoChimpPresetsExist() {
         val presets = listOf(
             "file:///android_asset/backgrounds/aurora_slate.webp",
             "file:///android_asset/backgrounds/deep_carbon.webp",
@@ -74,9 +43,9 @@ class BackgroundStoreRotationTest {
     }
 
     @Test
-    fun resolveInitialModeDefaultsToRotationOnFreshInstall() {
+    fun resolveInitialModeDefaultsToStaticOnFreshInstall() {
         assertEquals(
-            BackgroundMode.ROTATION,
+            BackgroundMode.STATIC,
             BackgroundStore.resolveInitialMode(
                 storedMode = null,
                 hasStaticSelection = false,

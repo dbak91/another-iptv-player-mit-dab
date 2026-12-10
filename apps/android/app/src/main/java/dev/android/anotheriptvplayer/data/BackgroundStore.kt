@@ -396,9 +396,9 @@ class BackgroundStore(context: Context) {
         private val jsonCodec = Json { ignoreUnknownKeys = true }
 
         /**
-         * Resolves startup mode: defaults to [BackgroundMode.ROTATION] on a fresh
-         * install (when neither an explicit mode nor a legacy static selection was
-         * saved), while preserving explicit static choices.
+         * Resolves startup mode: defaults to [BackgroundMode.STATIC] on a fresh
+         * install (showing the bundled default Chimp background) unless the user
+         * has explicitly enabled [BackgroundMode.ROTATION].
          */
         internal fun resolveInitialMode(
             storedMode: String?,
@@ -407,44 +407,26 @@ class BackgroundStore(context: Context) {
         ): BackgroundMode {
             if (!hasEnoughRotationSlots) return BackgroundMode.STATIC
             return when (storedMode) {
-                MODE_STATIC -> BackgroundMode.STATIC
                 MODE_ROTATION -> BackgroundMode.ROTATION
-                else -> if (hasStaticSelection) BackgroundMode.STATIC else BackgroundMode.ROTATION
+                else -> BackgroundMode.STATIC
             }
         }
 
         /**
          * Builds the initial 4 rotation slot specs from bundled [presets].
          *
-         * Prefers `utd_default_*` (or `default_rotation_*`) presets so the 4
-         * dedicated rotation images are wired in by default while leaving other
-         * presets (e.g. `utd_old_trafford.jpg`, `utd_ferguson_trophies.jpg`)
-         * available in the preset picker.
+         * Starts with the bundled default (`TYPE_DEFAULT`) followed by `chimp_*`
+         * presets when available, or the first presets otherwise.
          */
         internal fun buildDefaultSlotSpecs(presets: List<String>): List<StoredRotationSlot?> {
-            val defaultTagged = presets.filter { uri ->
-                val name = uri.substringAfterLast('/')
-                name.startsWith("utd_default_", ignoreCase = true) ||
-                    name.startsWith("default_rotation_", ignoreCase = true)
+            val chimpPresets = presets.filter { uri ->
+                uri.substringAfterLast('/').startsWith("chimp_", ignoreCase = true)
             }
-            val utdPresets = presets.filter { uri ->
-                uri.substringAfterLast('/').startsWith("utd_", ignoreCase = true)
-            }
-            val candidatePresets = when {
-                defaultTagged.isNotEmpty() -> defaultTagged
-                utdPresets.isNotEmpty() -> utdPresets
-                else -> presets
-            }
+            val candidatePresets = chimpPresets.ifEmpty { presets }
             val chosen = buildList {
-                if (candidatePresets.size >= MAX_ROTATION_SLOTS) {
-                    candidatePresets.take(MAX_ROTATION_SLOTS).forEach {
-                        add(StoredRotationSlot(type = TYPE_PRESET, value = it))
-                    }
-                } else {
-                    add(StoredRotationSlot(type = TYPE_DEFAULT))
-                    candidatePresets.take(MAX_ROTATION_SLOTS - 1).forEach {
-                        add(StoredRotationSlot(type = TYPE_PRESET, value = it))
-                    }
+                add(StoredRotationSlot(type = TYPE_DEFAULT))
+                candidatePresets.take(MAX_ROTATION_SLOTS - 1).forEach {
+                    add(StoredRotationSlot(type = TYPE_PRESET, value = it))
                 }
             }
             return List(MAX_ROTATION_SLOTS) { index -> chosen.getOrNull(index) }
