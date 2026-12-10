@@ -34,6 +34,7 @@ This repository (`dbak91/another-iptv-player-mit-dab`) is an Android-only MIT fo
 ### Bug Fixes
 - **Fire TV D-pad navigation** — fixed remote navigation in the Movies, Series, and playlist setup screens.
 - **Black screen on some videos** — fixed playback / hardware-codec fallback handling for older pre-4K Max Firesticks.
+- **Screensaver during playback** — fixed the Android / Fire TV screensaver engaging mid-playback by keeping the screen awake while video is actively playing (while still allowing sleep when paused or completed).
 
 ---
 
