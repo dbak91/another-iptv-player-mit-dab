@@ -61,6 +61,7 @@ import dev.android.anotheriptvplayer.data.PlaylistSetupMode
 import dev.android.anotheriptvplayer.data.local.M3uChannelEntity
 import dev.android.anotheriptvplayer.ui.LocalPlaylistModeStore
 import dev.android.anotheriptvplayer.ui.LocalPlaylistRepository
+import dev.android.anotheriptvplayer.ui.components.PlaylistSourceTag
 import dev.android.anotheriptvplayer.ui.components.PlaylistSwitcherButton
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.android.anotheriptvplayer.ui.components.TvSafeSearchField
@@ -127,6 +128,8 @@ fun M3uDashboardScreen(
     val channels by store.channels.collectAsState()
     val groupNames by store.groupNames.collectAsState()
     val channelsByGroup by store.channelsByGroup.collectAsState()
+    val playlistTagsById by store.playlistTagsById.collectAsState()
+    val groupTagsByName by store.groupTagsByName.collectAsState()
     val favoriteIds by favorites.favoriteIds.collectAsState()
     val loadError by store.loadError.collectAsState()
 
@@ -211,6 +214,7 @@ fun M3uDashboardScreen(
                             M3uChannelRow(
                                 channel = channel,
                                 isFavorite = channel.id in favoriteIds,
+                                sourceTag = if (isMerged) playlistTagsById[channel.playlistId] else null,
                                 onPlay = { onPlayChannel(channel.playlistId, channel.id, channel.url, channel.name) },
                                 onToggleFavorite = { scope.launch { favorites.toggle(channel) } },
                             )
@@ -228,17 +232,27 @@ fun M3uDashboardScreen(
                             val list = channelsByGroup[group].orEmpty()
                             if (list.isEmpty()) return@forEach
                             item(key = "header:$group") {
-                                Text(
-                                    text = "$group  •  ${list.size}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.primary,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                                )
+                                ) {
+                                    Text(
+                                        text = "$group  •  ${list.size}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    if (isMerged) {
+                                        PlaylistSourceTag(tag = groupTagsByName[group])
+                                    }
+                                }
                             }
                             items(list, key = { it.id }) { channel ->
                                 M3uChannelRow(
                                     channel = channel,
                                     isFavorite = channel.id in favoriteIds,
+                                    sourceTag = if (isMerged) playlistTagsById[channel.playlistId] else null,
                                     onPlay = {
                                         onPlayChannel(channel.playlistId, channel.id, channel.url, channel.name)
                                     },
@@ -257,6 +271,7 @@ fun M3uDashboardScreen(
 private fun M3uChannelRow(
     channel: M3uChannelEntity,
     isFavorite: Boolean,
+    sourceTag: String? = null,
     onPlay: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
@@ -322,6 +337,10 @@ private fun M3uChannelRow(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
+                if (sourceTag != null) {
+                    Spacer(Modifier.width(8.dp))
+                    PlaylistSourceTag(tag = sourceTag)
                 }
             }
             IconButton(

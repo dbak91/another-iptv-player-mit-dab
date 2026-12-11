@@ -47,6 +47,14 @@ class M3uContentStore(private val database: AppDatabase) {
     private val _groupNames = MutableStateFlow<List<String>>(emptyList())
     val groupNames: StateFlow<List<String>> = _groupNames.asStateFlow()
 
+    /** Playlist slot tags (`playlistId` -> `"#1"` / `"#2"` / `"#3"`) when merged. */
+    private val _playlistTagsById = MutableStateFlow<Map<String, String>>(emptyMap())
+    val playlistTagsById: StateFlow<Map<String, String>> = _playlistTagsById.asStateFlow()
+
+    /** Group tags (`groupName` -> `"#1"` / `"#1 #2"`) when merged. */
+    private val _groupTagsByName = MutableStateFlow<Map<String, String>>(emptyMap())
+    val groupTagsByName: StateFlow<Map<String, String>> = _groupTagsByName.asStateFlow()
+
     /**
      * Where channels with no `group-title` land. Defaulted in the constructor
      * from the localised string resource ("Other" / "Diğer"). Caller may
@@ -74,6 +82,8 @@ class M3uContentStore(private val database: AppDatabase) {
         loadToken = token
 
         _loadError.value = null
+        _playlistTagsById.value = emptyMap()
+        _groupTagsByName.value = emptyMap()
         if (_activePlaylistId.value != playlist.id) {
             _channels.value = emptyList()
             _channelsByGroup.value = emptyMap()
@@ -105,10 +115,12 @@ class M3uContentStore(private val database: AppDatabase) {
         loadToken = token
 
         _loadError.value = null
+        _playlistTagsById.value = playlists.mapIndexed { idx, pl -> pl.id to "#${idx + 1}" }.toMap()
         if (_activePlaylistId.value != key) {
             _channels.value = emptyList()
             _channelsByGroup.value = emptyMap()
             _groupNames.value = emptyList()
+            _groupTagsByName.value = emptyMap()
             _activePlaylistId.value = key
         }
         _isLoading.value = true
@@ -124,14 +136,15 @@ class M3uContentStore(private val database: AppDatabase) {
                 } else rows
             }
             if (loadToken != token) return
-            val (all, grouped) = CatalogMerger.mergeM3uChannels(
+            val merged = CatalogMerger.mergeM3uChannelsWithTags(
                 channelLists = lists,
                 ungroupedLabel = ungroupedLabel,
                 strategy = mergeStrategy,
             )
-            _channels.value = all
-            _channelsByGroup.value = grouped
-            _groupNames.value = grouped.keys.toList()
+            _channels.value = merged.channels
+            _channelsByGroup.value = merged.grouped
+            _groupNames.value = merged.grouped.keys.toList()
+            _groupTagsByName.value = merged.groupTagsByName
         } catch (t: Throwable) {
             if (loadToken != token) return
             Log.w(TAG, "Merged M3U load failed", t)

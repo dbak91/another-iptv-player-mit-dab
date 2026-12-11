@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.android.anotheriptvplayer.data.HiddenCategoryStore
 import dev.android.anotheriptvplayer.data.local.CategoryEntity
 import dev.android.anotheriptvplayer.ui.LocalHiddenCategoryStore
+import dev.android.anotheriptvplayer.ui.components.PlaylistSourceTag
 import dev.android.anotheriptvplayer.ui.components.tvRowClickable
 import dev.android.anotheriptvplayer.ui.dashboard.category.CategorySearchField
 import dev.android.anotheriptvplayer.ui.dashboard.category.filterByQuery
@@ -68,6 +69,7 @@ fun CategoryPickerSheet(
     sheetState: SheetState,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
+    categoryTagsById: Map<String, String> = emptyMap(),
 ) {
     val hiddenStore: HiddenCategoryStore = LocalHiddenCategoryStore.current
     val hiddenIds by hiddenStore.observeHidden(playlistId, contentType)
@@ -75,8 +77,8 @@ fun CategoryPickerSheet(
 
     var query by remember { mutableStateOf("") }
 
-    val entries = remember(categories, itemCountsByCategoryId) {
-        categories.map { Entry(it.id, it.name, itemCountsByCategoryId[it.id] ?: 0) }
+    val entries = remember(categories, itemCountsByCategoryId, categoryTagsById) {
+        categories.map { Entry(it.id, it.name, itemCountsByCategoryId[it.id] ?: 0, categoryTagsById[it.id]) }
     }
     val filtered = remember(entries, query) {
         entries.filterByQuery(query) { it.name }
@@ -153,7 +155,7 @@ fun CategoryPickerSheet(
     }
 }
 
-private data class Entry(val id: String, val name: String, val count: Int)
+private data class Entry(val id: String, val name: String, val count: Int, val sourceTag: String? = null)
 
 @Composable
 private fun PickerRow(
@@ -176,6 +178,10 @@ private fun PickerRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
+        )
+        PlaylistSourceTag(
+            tag = entry.sourceTag,
+            modifier = Modifier.padding(end = 8.dp),
         )
         // Item-count chip.
         Box(

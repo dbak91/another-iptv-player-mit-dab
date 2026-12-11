@@ -54,6 +54,7 @@ import dev.android.anotheriptvplayer.networking.XtreamEpgListing
 import dev.android.anotheriptvplayer.player.MPVPlayer
 import dev.android.anotheriptvplayer.player.MPVSurfaceView
 import dev.android.anotheriptvplayer.ui.LocalPlaylistRepository
+import dev.android.anotheriptvplayer.ui.components.PlaylistSourceTag
 import dev.android.anotheriptvplayer.ui.theme.SmartersAccent
 import dev.android.anotheriptvplayer.ui.theme.SmartersAccentSoft
 import kotlinx.coroutines.CancellationException
@@ -83,6 +84,7 @@ fun LivePreviewPane(
     onOpenFullscreen: (playlistId: String, streamId: Int) -> Unit,
     modifier: Modifier = Modifier,
     directStreamUrl: String? = null,
+    sourceTag: String? = null,
 ) {
     val repository = LocalPlaylistRepository.current
     val effectivePlaylistId = channel?.playlistId ?: playlistId
@@ -202,6 +204,10 @@ fun LivePreviewPane(
                         .background(SmartersAccent)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
+                if (!sourceTag.isNullOrBlank()) {
+                    Spacer(Modifier.width(6.dp))
+                    PlaylistSourceTag(tag = sourceTag)
+                }
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = channel.name,

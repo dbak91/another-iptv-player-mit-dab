@@ -43,6 +43,7 @@ import dev.android.anotheriptvplayer.data.applyOrder
 import dev.android.anotheriptvplayer.data.local.CategoryEntity
 import dev.android.anotheriptvplayer.data.local.LiveStreamWithCategory
 import dev.android.anotheriptvplayer.data.local.M3uChannelEntity
+import dev.android.anotheriptvplayer.ui.components.PlaylistSourceTag
 import dev.android.anotheriptvplayer.ui.components.rememberAsyncFiltered
 import dev.android.anotheriptvplayer.ui.theme.SmartersAccent
 import dev.android.anotheriptvplayer.ui.theme.SmartersAccentSoft
@@ -66,7 +67,8 @@ fun LiveListBody(
     onPlayChannel: (playlistId: String, streamId: Int) -> Unit,
     modifier: Modifier = Modifier,
     query: String = "",
-    playlistNamesById: Map<String, String> = emptyMap(),
+    playlistTagsById: Map<String, String> = emptyMap(),
+    categoryTagsById: Map<String, String> = emptyMap(),
     mergedM3uChannels: Map<Int, M3uChannelEntity> = emptyMap(),
 ) {
     val context = LocalContext.current
@@ -104,7 +106,7 @@ fun LiveListBody(
             byCategoryId.values.asSequence().flatten().firstOrNull { it.id == key }?.stream
         }
     }
-    val showSourceBadge = playlistNamesById.size > 1
+    val showSourceBadge = playlistTagsById.size > 1
 
     Row(modifier = modifier.fillMaxSize()) {
         if (!searching) {
@@ -145,6 +147,12 @@ fun LiveListBody(
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f),
                         )
+                        if (showSourceBadge) {
+                            PlaylistSourceTag(
+                                tag = categoryTagsById[category.id],
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                            )
+                        }
                         Text(
                             text = (byCategoryId[category.id]?.size ?: 0).toString(),
                             color = SmartersAccentSoft,
@@ -217,16 +225,10 @@ fun LiveListBody(
                             modifier = Modifier.weight(1f),
                         )
                         if (showSourceBadge) {
-                            playlistNamesById[row.stream.playlistId]?.let { sourceName ->
-                                Text(
-                                    text = sourceName,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    color = SmartersAccentSoft.copy(alpha = 0.85f),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(start = 8.dp),
-                                )
-                            }
+                            PlaylistSourceTag(
+                                tag = playlistTagsById[row.stream.playlistId],
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
                         }
                         if (searching) {
                             Text(
@@ -247,6 +249,7 @@ fun LiveListBody(
             playlistId = playlistId,
             channel = selectedChannel,
             directStreamUrl = selectedChannel?.streamId?.let { mergedM3uChannels[it]?.url },
+            sourceTag = if (showSourceBadge) selectedChannel?.playlistId?.let { playlistTagsById[it] } else null,
             onOpenFullscreen = onPlayChannel,
             modifier = Modifier.weight(if (searching) 0.45f else 0.42f),
         )

@@ -164,6 +164,8 @@ fun PlaylistDashboardScreen(
     val vodByCategory by store.vodStreamsByCategoryId.collectAsStateWithLifecycle()
     val seriesByCategory by store.seriesItemsByCategoryId.collectAsStateWithLifecycle()
     val playlistNamesById by store.playlistNamesById.collectAsStateWithLifecycle()
+    val playlistTagsById by store.playlistTagsById.collectAsStateWithLifecycle()
+    val categoryTagsById by store.categoryTagsById.collectAsStateWithLifecycle()
     val mergedM3uChannels by store.mergedM3uChannels.collectAsStateWithLifecycle()
 
     var currentPage by rememberSaveable { mutableIntStateOf(0) }
@@ -376,7 +378,8 @@ fun PlaylistDashboardScreen(
                             byCategoryId = liveByCategory,
                             query = activeQuery,
                             streamsLoading = !streamsLoaded,
-                            playlistNamesById = if (isMerged) playlistNamesById else emptyMap(),
+                            playlistTagsById = if (isMerged) playlistTagsById else emptyMap(),
+                            categoryTagsById = if (isMerged) categoryTagsById else emptyMap(),
                             mergedM3uChannels = if (isMerged) mergedM3uChannels else emptyMap(),
                             onOpenCategory = onOpenLiveCategory,
                             onPlayChannel = { pid, sid ->
@@ -394,6 +397,8 @@ fun PlaylistDashboardScreen(
                             byCategoryId = vodByCategory,
                             query = activeQuery,
                             streamsLoading = !streamsLoaded,
+                            playlistTagsById = if (isMerged) playlistTagsById else emptyMap(),
+                            categoryTagsById = if (isMerged) categoryTagsById else emptyMap(),
                             onOpenMovie = onOpenMovie,
                             onOpenCategory = onOpenVodCategory,
                             onResumeMovie = onOpenMovie,
@@ -407,6 +412,8 @@ fun PlaylistDashboardScreen(
                             byCategoryId = seriesByCategory,
                             query = activeQuery,
                             streamsLoading = !streamsLoaded,
+                            playlistTagsById = if (isMerged) playlistTagsById else emptyMap(),
+                            categoryTagsById = if (isMerged) categoryTagsById else emptyMap(),
                             onOpenSeries = onOpenSeries,
                             onOpenCategory = onOpenSeriesCategory,
                             onResumeMovie = onOpenMovie,
@@ -449,6 +456,7 @@ fun PlaylistDashboardScreen(
             categories = categoriesForSheet,
             itemCountsByCategoryId = countsForSheet,
             sheetState = pickerSheetState,
+            categoryTagsById = if (isMerged) categoryTagsById else emptyMap(),
             onSelect = {
                 // Jump-to-category scroll lands in a follow-up; closing the
                 // sheet on selection still matches iOS UX.
@@ -561,7 +569,8 @@ private fun LiveTabBody(
     byCategoryId: Map<String, List<LiveStreamWithCategory>>,
     streamsLoading: Boolean,
     query: String,
-    playlistNamesById: Map<String, String> = emptyMap(),
+    playlistTagsById: Map<String, String> = emptyMap(),
+    categoryTagsById: Map<String, String> = emptyMap(),
     mergedM3uChannels: Map<Int, M3uChannelEntity> = emptyMap(),
     onOpenCategory: (String) -> Unit,
     onPlayChannel: (playlistId: String, streamId: Int) -> Unit,
@@ -585,7 +594,8 @@ private fun LiveTabBody(
         streamsLoading = streamsLoading,
         onPlayChannel = onPlayChannel,
         query = query,
-        playlistNamesById = playlistNamesById,
+        playlistTagsById = playlistTagsById,
+        categoryTagsById = categoryTagsById,
         mergedM3uChannels = mergedM3uChannels,
     )
 }
@@ -598,6 +608,8 @@ private fun MoviesTabBody(
     byCategoryId: Map<String, List<VodStreamWithCategory>>,
     streamsLoading: Boolean,
     query: String,
+    playlistTagsById: Map<String, String> = emptyMap(),
+    categoryTagsById: Map<String, String> = emptyMap(),
     onOpenMovie: (playlistId: String, streamId: Int) -> Unit,
     onOpenCategory: (String) -> Unit,
     onResumeMovie: (playlistId: String, streamId: Int) -> Unit = { _, _ -> },
@@ -636,6 +648,7 @@ private fun MoviesTabBody(
                         name = row.stream.name,
                         coverUrl = row.stream.streamIcon,
                         kind = ImageKind.Movie,
+                        sourceTag = if (playlistTagsById.size > 1) playlistTagsById[row.stream.playlistId] else null,
                         onClick = { onOpenMovie(row.stream.playlistId, row.stream.streamId) },
                     )
                 }
@@ -667,6 +680,7 @@ private fun MoviesTabBody(
                 title = category.name,
                 itemCount = items.size,
                 streamsLoading = streamsLoading,
+                sourceTag = if (playlistTagsById.size > 1) categoryTagsById[category.id] else null,
                 onHeaderClick = { onOpenCategory(category.id) },
             ) {
                 LazyRow(
@@ -678,6 +692,7 @@ private fun MoviesTabBody(
                             name = row.stream.name,
                             coverUrl = row.stream.streamIcon,
                             kind = ImageKind.Movie,
+                            sourceTag = if (playlistTagsById.size > 1) playlistTagsById[row.stream.playlistId] else null,
                             onClick = { onOpenMovie(row.stream.playlistId, row.stream.streamId) },
                         )
                     }
@@ -695,6 +710,8 @@ private fun SeriesTabBody(
     byCategoryId: Map<String, List<SeriesWithCategory>>,
     streamsLoading: Boolean,
     query: String,
+    playlistTagsById: Map<String, String> = emptyMap(),
+    categoryTagsById: Map<String, String> = emptyMap(),
     onOpenSeries: (playlistId: String, seriesId: Int) -> Unit,
     onOpenCategory: (String) -> Unit,
     onResumeMovie: (playlistId: String, streamId: Int) -> Unit = { _, _ -> },
@@ -733,6 +750,7 @@ private fun SeriesTabBody(
                         name = row.series.name,
                         coverUrl = row.series.cover,
                         kind = ImageKind.Series,
+                        sourceTag = if (playlistTagsById.size > 1) playlistTagsById[row.series.playlistId] else null,
                         onClick = { onOpenSeries(row.series.playlistId, row.series.seriesId) },
                     )
                 }
@@ -758,6 +776,7 @@ private fun SeriesTabBody(
                 title = category.name,
                 itemCount = items.size,
                 streamsLoading = streamsLoading,
+                sourceTag = if (playlistTagsById.size > 1) categoryTagsById[category.id] else null,
                 onHeaderClick = { onOpenCategory(category.id) },
             ) {
                 LazyRow(
@@ -769,6 +788,7 @@ private fun SeriesTabBody(
                             name = row.series.name,
                             coverUrl = row.series.cover,
                             kind = ImageKind.Series,
+                            sourceTag = if (playlistTagsById.size > 1) playlistTagsById[row.series.playlistId] else null,
                             onClick = { onOpenSeries(row.series.playlistId, row.series.seriesId) },
                         )
                     }

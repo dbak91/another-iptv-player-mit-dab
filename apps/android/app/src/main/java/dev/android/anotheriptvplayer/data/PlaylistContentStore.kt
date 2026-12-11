@@ -119,6 +119,12 @@ class PlaylistContentStore(
     private val _playlistNamesById = MutableStateFlow<Map<String, String>>(emptyMap())
     val playlistNamesById: StateFlow<Map<String, String>> = _playlistNamesById.asStateFlow()
 
+    private val _playlistTagsById = MutableStateFlow<Map<String, String>>(emptyMap())
+    val playlistTagsById: StateFlow<Map<String, String>> = _playlistTagsById.asStateFlow()
+
+    private val _categoryTagsById = MutableStateFlow<Map<String, String>>(emptyMap())
+    val categoryTagsById: StateFlow<Map<String, String>> = _categoryTagsById.asStateFlow()
+
     private val _mergedM3uChannels = MutableStateFlow<Map<Int, M3uChannelEntity>>(emptyMap())
     val mergedM3uChannels: StateFlow<Map<Int, M3uChannelEntity>> = _mergedM3uChannels.asStateFlow()
 
@@ -143,6 +149,8 @@ class PlaylistContentStore(
             _isMergedMode.value = false
             _mergedPlaylistIds.value = listOf(playlist.id)
             _playlistNamesById.value = mapOf(playlist.id to playlist.name)
+            _playlistTagsById.value = emptyMap()
+            _categoryTagsById.value = emptyMap()
             _mergedM3uChannels.value = emptyMap()
             _isLoading.value = true
         } else if (_liveCategories.value.isEmpty()) {
@@ -222,6 +230,8 @@ class PlaylistContentStore(
             _mergedPlaylistIds.value = ids
             activeMergeStrategy = mergeStrategy
             _playlistNamesById.value = playlists.associate { it.id to it.name }
+            _playlistTagsById.value = playlists.mapIndexed { index, pl -> pl.id to "#${index + 1}" }.toMap()
+            _categoryTagsById.value = emptyMap()
             _isLoading.value = true
         } else if (_liveCategories.value.isEmpty() && _vodCategories.value.isEmpty() && _seriesCategories.value.isEmpty()) {
             _isLoading.value = true
@@ -289,6 +299,7 @@ class PlaylistContentStore(
             _vodStreamsByCategoryId.value = merged.vodByCategoryId
             _seriesItemsByCategoryId.value = merged.seriesByCategoryId
             _mergedM3uChannels.value = merged.m3uBySyntheticId
+            _categoryTagsById.value = merged.categoryTagsById
             _streamsLoaded.value = true
             _loadingMessage.value = null
             _isLoading.value = false

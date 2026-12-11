@@ -47,6 +47,7 @@ fun LiveCategoryDetailScreen(
 
     val categories by contentStore.liveCategories.collectAsStateWithLifecycle()
     val byCategory by contentStore.liveStreamsByCategoryId.collectAsStateWithLifecycle()
+    val playlistTagsById by contentStore.playlistTagsById.collectAsStateWithLifecycle()
     val category = categories.firstOrNull { it.id == categoryId }
     val allItems = byCategory[categoryId].orEmpty()
 
@@ -96,6 +97,7 @@ fun LiveCategoryDetailScreen(
                 LiveStreamCard(
                     name = row.stream.name,
                     iconUrl = row.stream.streamIcon,
+                    sourceTag = if (playlistTagsById.size > 1) playlistTagsById[row.stream.playlistId] else null,
                     onClick = { onPlayChannel(row.stream.playlistId, row.stream.streamId) },
                 )
             }

@@ -44,6 +44,7 @@ fun SeriesCategoryDetailScreen(
     val contentStore = LocalPlaylistContentStore.current
     val categories by contentStore.seriesCategories.collectAsStateWithLifecycle()
     val byCategory by contentStore.seriesItemsByCategoryId.collectAsStateWithLifecycle()
+    val playlistTagsById by contentStore.playlistTagsById.collectAsStateWithLifecycle()
     val category = categories.firstOrNull { it.id == categoryId }
     val allItems = byCategory[categoryId].orEmpty()
 
@@ -94,6 +95,7 @@ fun SeriesCategoryDetailScreen(
                     name = row.series.name,
                     coverUrl = row.series.cover,
                     kind = ImageKind.Series,
+                    sourceTag = if (playlistTagsById.size > 1) playlistTagsById[row.series.playlistId] else null,
                     onClick = { onOpenSeries(row.series.playlistId, row.series.seriesId) },
                 )
             }

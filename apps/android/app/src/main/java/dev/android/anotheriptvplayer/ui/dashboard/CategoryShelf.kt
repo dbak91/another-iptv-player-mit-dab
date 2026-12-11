@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import dev.android.anotheriptvplayer.ui.components.PlaylistSourceTag
 
 /**
  * Vertical-list shelf for a single category — mirrors iOS
@@ -54,6 +55,7 @@ fun CategoryShelf(
     itemCount: Int,
     streamsLoading: Boolean,
     modifier: Modifier = Modifier,
+    sourceTag: String? = null,
     onHeaderClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -77,6 +79,7 @@ fun CategoryShelf(
                     Modifier.padding(vertical = 4.dp)
                 },
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = title,
@@ -86,8 +89,8 @@ fun CategoryShelf(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
+                PlaylistSourceTag(tag = sourceTag)
                 if (onHeaderClick != null) {
-                    Spacer(Modifier.width(4.dp))
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
@@ -127,6 +130,7 @@ fun LiveStreamCard(
     iconUrl: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    sourceTag: String? = null,
 ) {
     val iconSize = 110.dp
     Column(
@@ -135,7 +139,13 @@ fun LiveStreamCard(
             .tvClickable(RoundedCornerShape(12.dp), onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        ArtBox(width = iconSize, height = iconSize, cornerRadius = 12.dp, kind = ImageKind.Live) {
+        ArtBox(
+            width = iconSize,
+            height = iconSize,
+            cornerRadius = 12.dp,
+            kind = ImageKind.Live,
+            sourceTag = sourceTag,
+        ) {
             CardImage(url = iconUrl, contentScale = ContentScale.Fit)
         }
         Spacer(Modifier.height(8.dp))
@@ -164,6 +174,7 @@ fun PosterCard(
     kind: ImageKind,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    sourceTag: String? = null,
 ) {
     val posterWidth = 110.dp
     val posterHeight = 165.dp // 2:3
@@ -173,7 +184,13 @@ fun PosterCard(
             .tvClickable(RoundedCornerShape(12.dp), onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        ArtBox(width = posterWidth, height = posterHeight, cornerRadius = 12.dp, kind = kind) {
+        ArtBox(
+            width = posterWidth,
+            height = posterHeight,
+            cornerRadius = 12.dp,
+            kind = kind,
+            sourceTag = sourceTag,
+        ) {
             CardImage(url = coverUrl, contentScale = ContentScale.Crop)
         }
         Spacer(Modifier.height(8.dp))
@@ -204,6 +221,7 @@ private fun ArtBox(
     height: Dp,
     cornerRadius: Dp,
     kind: ImageKind,
+    sourceTag: String? = null,
     content: @Composable () -> Unit,
 ) {
     Box(
@@ -227,6 +245,14 @@ private fun ArtBox(
         )
         // Sits on top of the placeholder once Coil resolves the URL.
         content()
+        if (!sourceTag.isNullOrBlank()) {
+            PlaylistSourceTag(
+                tag = sourceTag,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp),
+            )
+        }
     }
 }
 

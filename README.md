@@ -29,7 +29,7 @@ This repository (`dbak91/another-iptv-player-mit-dab`) is an Android-only MIT fo
 ### Enhancements
 - **Multi-playlist support (up to 3 playlists)** — after picking Phone/Tablet or TV / Fire Stick on first launch, choose **Single Playlist** (standard flow) or **Multi-Playlist (up to 3)**. Add up to 3 Xtream or M3U playlists and pick either:
   - **Manual Switcher** — switch between playlists anytime from the top-right corner of the app.
-  - **Attempt Merge** — combine 2 or 3 playlists into one unified Live TV / Movies / Series catalog, with a choice between **Attempt Fuzzy Match** (handles separators, quality tags, and plurals while keeping distinct region prefixes like `UK` vs `US` separate) and **Strict Exact Match Only** for category merging.
+  - **Attempt Merge** — combine 2 or 3 playlists into one unified Live TV / Movies / Series catalog with round-robin interleaving (each playlist's `#1` category/item comes before any `#2`, etc.), compact `#1` / `#2` / `#3` source badges on every category and channel/item, and a choice between **Attempt Fuzzy Match** (word-order-agnostic, typo-tolerant matching — e.g. `Entertainment UK` ↔ `UK Entertainment` — ignoring separators/quality tags while keeping distinct region tokens like `UK` vs `US` separate) and **Strict Exact Match Only** for category merging.
 - **Live TV category custom sort ordering** — reorder categories so your favourites appear first.
 - **Custom backgrounds & presets** — add your own background image (with pan/zoom crop) or choose from built-in presets (including 2–4 image rotation).
 - **Staggered search filtering** — avoids re-filtering on every keystroke to keep older Firesticks smooth (filtering begins at the 4th character and updates every 2 additional characters).

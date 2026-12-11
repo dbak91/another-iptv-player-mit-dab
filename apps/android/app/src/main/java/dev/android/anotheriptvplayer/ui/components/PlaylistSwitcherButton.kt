@@ -182,3 +182,29 @@ fun PlaylistSwitcherButton(
         }
     }
 }
+
+/**
+ * Compact `#1` / `#2` / `#3` (or `#1 #2`) pill shown on categories and items
+ * in Merged mode so the user always knows which playlist each entry came from.
+ */
+@Composable
+fun PlaylistSourceTag(
+    tag: String?,
+    modifier: Modifier = Modifier,
+) {
+    if (tag.isNullOrBlank()) return
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(Color(0xCC0B1220))
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    ) {
+        Text(
+            text = tag,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = SmartersAccentSoft,
+            maxLines = 1,
+        )
+    }
+}

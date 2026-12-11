@@ -204,6 +204,7 @@ class CatalogMergerTest {
 
         val merged = CatalogMerger.merge(listOf(slice1, slice2), strategy = CategoryMergeStrategy.Exact)
 
+        // Round-robin: P1#1 ("Sports"), P2#1 ("Sports" merged), P1#2 ("UK | Movies"), P2#2 ("sports"), P2#3 ("UK Movies HD")
         assertEquals(listOf("Sports", "UK | Movies", "sports", "UK Movies HD"), merged.liveCategories.map { it.name })
         assertEquals(2, merged.liveByCategoryId[merged.liveCategories[0].id]?.size)
         assertEquals(1, merged.liveByCategoryId[merged.liveCategories[2].id]?.size)
@@ -246,14 +247,145 @@ class CatalogMergerTest {
 
         val merged = CatalogMerger.merge(listOf(slice1, slice2), strategy = CategoryMergeStrategy.Fuzzy)
 
-        // UK Sports + UK Sport merged, Action merged, Documentaries merged, US Sports kept separate!
+        // Round-robin:
+        // index 0: P1#1 ("UK | Sports HD"), P2#1 ("UK - Sport" -> merged into P1#1)
+        // index 1: P1#2 ("Action & Adventure"), P2#2 ("US | Sports HD")
+        // index 2: P1#3 ("Documentaries"), P2#3 ("Action / Adventure" -> merged into P1#2)
+        // index 3: P2#4 ("Documentary" -> merged into P1#3)
         assertEquals(
-            listOf("UK | Sports HD", "Action & Adventure", "Documentaries", "US | Sports HD"),
+            listOf("UK | Sports HD", "Action & Adventure", "US | Sports HD", "Documentaries"),
             merged.liveCategories.map { it.name },
         )
         assertEquals(2, merged.liveByCategoryId[merged.liveCategories[0].id]?.size)
         assertEquals(2, merged.liveByCategoryId[merged.liveCategories[1].id]?.size)
-        assertEquals(2, merged.liveByCategoryId[merged.liveCategories[2].id]?.size)
-        assertEquals(1, merged.liveByCategoryId[merged.liveCategories[3].id]?.size)
+        assertEquals(1, merged.liveByCategoryId[merged.liveCategories[2].id]?.size)
+        assertEquals(2, merged.liveByCategoryId[merged.liveCategories[3].id]?.size)
+    }
+
+    @Test
+    fun `round-robin interleaves categories and items across 3 playlists`() {
+        val p1 = xtreamPlaylist("p1", "P1")
+        val p2 = xtreamPlaylist("p2", "P2")
+        val p3 = xtreamPlaylist("p3", "P3")
+
+        val slice1 = CatalogMerger.PlaylistCatalogSlice(
+            playlist = p1,
+            liveCategories = listOf(
+                CategoryEntity(id = "1", name = "Sports", type = "live", sortIndex = 0, playlistId = "p1"),
+                CategoryEntity(id = "2", name = "P1 Movies", type = "live", sortIndex = 1, playlistId = "p1"),
+            ),
+            liveStreams = listOf(
+                LiveStreamWithCategory(LiveStreamEntity(streamId = 1, name = "P1-S1", categoryId = "1", playlistId = "p1"), "Sports"),
+                LiveStreamWithCategory(LiveStreamEntity(streamId = 2, name = "P1-S2", categoryId = "1", playlistId = "p1"), "Sports"),
+            ),
+        )
+        val slice2 = CatalogMerger.PlaylistCatalogSlice(
+            playlist = p2,
+            liveCategories = listOf(
+                CategoryEntity(id = "1", name = "P2 Kids", type = "live", sortIndex = 0, playlistId = "p2"),
+                CategoryEntity(id = "2", name = "Sports", type = "live", sortIndex = 1, playlistId = "p2"),
+                CategoryEntity(id = "3", name = "P2 Music", type = "live", sortIndex = 2, playlistId = "p2"),
+            ),
+            liveStreams = listOf(
+                LiveStreamWithCategory(LiveStreamEntity(streamId = 1, name = "P2-S1", categoryId = "2", playlistId = "p2"), "Sports"),
+                LiveStreamWithCategory(LiveStreamEntity(streamId = 2, name = "P2-S2", categoryId = "2", playlistId = "p2"), "Sports"),
+            ),
+        )
+        val slice3 = CatalogMerger.PlaylistCatalogSlice(
+            playlist = p3,
+            liveCategories = listOf(
+                CategoryEntity(id = "1", name = "P3 Docs", type = "live", sortIndex = 0, playlistId = "p3"),
+                CategoryEntity(id = "2", name = "P3 Comedy", type = "live", sortIndex = 1, playlistId = "p3"),
+            ),
+            liveStreams = listOf(
+                LiveStreamWithCategory(LiveStreamEntity(streamId = 1, name = "P3-C1", categoryId = "2", playlistId = "p3"), "P3 Comedy"),
+            ),
+        )
+
+        val merged = CatalogMerger.merge(listOf(slice1, slice2, slice3))
+
+        // Categories #1 from P1, P2, P3 ("Sports", "P2 Kids", "P3 Docs") come BEFORE any #2!
+        assertEquals(
+            listOf("Sports", "P2 Kids", "P3 Docs", "P1 Movies", "P3 Comedy", "P2 Music"),
+            merged.liveCategories.map { it.name },
+        )
+
+        // Channels inside merged "Sports" are also interleaved: P1-S1, P2-S1, P1-S2, P2-S2
+        val sportsStreams = merged.liveByCategoryId[merged.liveCategories[0].id].orEmpty()
+        assertEquals(listOf("P1-S1", "P2-S1", "P1-S2", "P2-S2"), sportsStreams.map { it.stream.name })
+
+        // Category tags reflect which playlist slots contributed to each category
+        assertEquals("#1 #2", merged.categoryTagsById[merged.liveCategories[0].id]) // Sports (P1 + P2)
+        assertEquals("#2", merged.categoryTagsById[merged.liveCategories[1].id]) // P2 Kids
+        assertEquals("#3", merged.categoryTagsById[merged.liveCategories[2].id]) // P3 Docs
+    }
+
+    @Test
+    fun `fuzzy match merges reordered words and typos while keeping different regions separate`() {
+        val p1 = xtreamPlaylist("p1", "P1")
+        val p2 = xtreamPlaylist("p2", "P2")
+        val p3 = xtreamPlaylist("p3", "P3")
+
+        val slice1 = CatalogMerger.PlaylistCatalogSlice(
+            playlist = p1,
+            liveCategories = listOf(
+                CategoryEntity(id = "1", name = "Entertainment UK", type = "live", sortIndex = 0, playlistId = "p1"),
+            ),
+            liveStreams = listOf(
+                LiveStreamWithCategory(LiveStreamEntity(streamId = 1, name = "E1", categoryId = "1", playlistId = "p1"), "Entertainment UK"),
+            ),
+        )
+        val slice2 = CatalogMerger.PlaylistCatalogSlice(
+            playlist = p2,
+            liveCategories = listOf(
+                CategoryEntity(id = "1", name = "UK Entertainment", type = "live", sortIndex = 0, playlistId = "p2"),
+                CategoryEntity(id = "2", name = "Entertainment US", type = "live", sortIndex = 1, playlistId = "p2"),
+            ),
+            liveStreams = listOf(
+                LiveStreamWithCategory(LiveStreamEntity(streamId = 2, name = "E2", categoryId = "1", playlistId = "p2"), "UK Entertainment"),
+                LiveStreamWithCategory(LiveStreamEntity(streamId = 3, name = "E-US", categoryId = "2", playlistId = "p2"), "Entertainment US"),
+            ),
+        )
+        val slice3 = CatalogMerger.PlaylistCatalogSlice(
+            playlist = p3,
+            liveCategories = listOf(
+                CategoryEntity(id = "1", name = "Enterntainment UK", type = "live", sortIndex = 0, playlistId = "p3"),
+            ),
+            liveStreams = listOf(
+                LiveStreamWithCategory(LiveStreamEntity(streamId = 4, name = "E3", categoryId = "1", playlistId = "p3"), "Enterntainment UK"),
+            ),
+        )
+
+        val fuzzyMerged = CatalogMerger.merge(listOf(slice1, slice2, slice3), strategy = CategoryMergeStrategy.Fuzzy)
+        assertEquals(listOf("Entertainment UK", "Entertainment US"), fuzzyMerged.liveCategories.map { it.name })
+        assertEquals(
+            listOf("E1", "E2", "E3"),
+            fuzzyMerged.liveByCategoryId[fuzzyMerged.liveCategories[0].id]?.map { it.stream.name },
+        )
+        assertEquals("#1 #2 #3", fuzzyMerged.categoryTagsById[fuzzyMerged.liveCategories[0].id])
+        assertEquals("#2", fuzzyMerged.categoryTagsById[fuzzyMerged.liveCategories[1].id])
+
+        val exactMerged = CatalogMerger.merge(listOf(slice1, slice2, slice3), strategy = CategoryMergeStrategy.Exact)
+        assertEquals(
+            listOf("Entertainment UK", "UK Entertainment", "Enterntainment UK", "Entertainment US"),
+            exactMerged.liveCategories.map { it.name },
+        )
+    }
+
+    @Test
+    fun `mergeM3uChannelsWithTags tracks group source playlist tags`() {
+        val list1 = listOf(
+            M3uChannelEntity(id = "a1", playlistId = "m1", name = "Ch 1", url = "http://a/1", groupTitle = "Entertainment UK"),
+            M3uChannelEntity(id = "a2", playlistId = "m1", name = "Ch 2", url = "http://a/2", groupTitle = "News"),
+        )
+        val list2 = listOf(
+            M3uChannelEntity(id = "b1", playlistId = "m2", name = "Ch 3", url = "http://b/3", groupTitle = "UK Entertainment"),
+        )
+
+        val merged = CatalogMerger.mergeM3uChannelsWithTags(listOf(list1, list2), strategy = CategoryMergeStrategy.Fuzzy)
+
+        assertEquals(listOf("Entertainment UK", "News"), merged.grouped.keys.toList())
+        assertEquals("#1 #2", merged.groupTagsByName["Entertainment UK"])
+        assertEquals("#1", merged.groupTagsByName["News"])
     }
 }

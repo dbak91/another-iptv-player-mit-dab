@@ -44,6 +44,7 @@ fun MovieCategoryDetailScreen(
     val contentStore = LocalPlaylistContentStore.current
     val categories by contentStore.vodCategories.collectAsStateWithLifecycle()
     val byCategory by contentStore.vodStreamsByCategoryId.collectAsStateWithLifecycle()
+    val playlistTagsById by contentStore.playlistTagsById.collectAsStateWithLifecycle()
     val category = categories.firstOrNull { it.id == categoryId }
     val allItems = byCategory[categoryId].orEmpty()
 
@@ -94,6 +95,7 @@ fun MovieCategoryDetailScreen(
                     name = row.stream.name,
                     coverUrl = row.stream.streamIcon,
                     kind = ImageKind.Movie,
+                    sourceTag = if (playlistTagsById.size > 1) playlistTagsById[row.stream.playlistId] else null,
                     onClick = { onOpenMovie(row.stream.playlistId, row.stream.streamId) },
                 )
             }
