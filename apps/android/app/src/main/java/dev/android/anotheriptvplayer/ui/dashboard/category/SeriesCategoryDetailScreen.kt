@@ -39,7 +39,7 @@ fun SeriesCategoryDetailScreen(
     playlistId: String,
     categoryId: String,
     onBack: () -> Unit,
-    onOpenSeries: (Int) -> Unit,
+    onOpenSeries: (playlistId: String, seriesId: Int) -> Unit,
 ) {
     val contentStore = LocalPlaylistContentStore.current
     val categories by contentStore.seriesCategories.collectAsStateWithLifecycle()
@@ -94,7 +94,7 @@ fun SeriesCategoryDetailScreen(
                     name = row.series.name,
                     coverUrl = row.series.cover,
                     kind = ImageKind.Series,
-                    onClick = { onOpenSeries(row.series.seriesId) },
+                    onClick = { onOpenSeries(row.series.playlistId, row.series.seriesId) },
                 )
             }
         }

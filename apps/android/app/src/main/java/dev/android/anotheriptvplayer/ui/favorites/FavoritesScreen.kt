@@ -35,7 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.android.anotheriptvplayer.data.PlaylistModeStore
 import dev.android.anotheriptvplayer.ui.LocalFavoriteRepository
+import dev.android.anotheriptvplayer.ui.LocalPlaylistRepository
 import dev.android.anotheriptvplayer.ui.dashboard.ImageKind
 import androidx.compose.ui.res.stringResource
 import dev.android.anotheriptvplayer.R
@@ -67,19 +69,28 @@ fun FavoritesScreen(
     playlistId: String,
     initialType: String,
     onBack: () -> Unit,
-    onOpenMovie: (Int) -> Unit,
-    onOpenSeries: (Int) -> Unit,
-    onPlayLive: (streamId: Int) -> Unit,
+    onOpenMovie: (playlistId: String, streamId: Int) -> Unit,
+    onOpenSeries: (playlistId: String, seriesId: Int) -> Unit,
+    onPlayLive: (playlistId: String, streamId: Int) -> Unit,
 ) {
     val favoriteRepository = LocalFavoriteRepository.current
+    val playlistRepository = LocalPlaylistRepository.current
+    val allPlaylists by playlistRepository.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    val targetIds = remember(playlistId, allPlaylists) {
+        if (playlistId == PlaylistModeStore.MERGED_PLAYLIST_ID) {
+            allPlaylists.map { it.id }
+        } else {
+            listOf(playlistId)
+        }
+    }
 
     var selected by remember(initialType) { mutableStateOf(FavoriteType.fromKey(initialType)) }
 
-    val liveFavs by favoriteRepository.observeLive(playlistId)
+    val liveFavs by favoriteRepository.observeLive(targetIds)
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    val vodFavs by favoriteRepository.observeVod(playlistId)
+    val vodFavs by favoriteRepository.observeVod(targetIds)
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    val seriesFavs by favoriteRepository.observeSeries(playlistId)
+    val seriesFavs by favoriteRepository.observeSeries(targetIds)
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
     Scaffold(
@@ -123,7 +134,7 @@ fun FavoritesScreen(
                                 LiveStreamCard(
                                     name = row.stream.name,
                                     iconUrl = row.stream.streamIcon,
-                                    onClick = { onPlayLive(row.stream.streamId) },
+                                    onClick = { onPlayLive(row.stream.playlistId, row.stream.streamId) },
                                 )
                             }
                         }
@@ -146,7 +157,7 @@ fun FavoritesScreen(
                                     name = row.stream.name,
                                     coverUrl = row.stream.streamIcon,
                                     kind = ImageKind.Movie,
-                                    onClick = { onOpenMovie(row.stream.streamId) },
+                                    onClick = { onOpenMovie(row.stream.playlistId, row.stream.streamId) },
                                 )
                             }
                         }
@@ -169,7 +180,7 @@ fun FavoritesScreen(
                                     name = row.series.name,
                                     coverUrl = row.series.cover,
                                     kind = ImageKind.Series,
-                                    onClick = { onOpenSeries(row.series.seriesId) },
+                                    onClick = { onOpenSeries(row.series.playlistId, row.series.seriesId) },
                                 )
                             }
                         }

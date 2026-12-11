@@ -64,13 +64,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.android.anotheriptvplayer.data.PlaylistModeStore
+import dev.android.anotheriptvplayer.data.PlaylistSetupMode
 import dev.android.anotheriptvplayer.data.local.CategoryEntity
 import dev.android.anotheriptvplayer.data.local.LiveStreamWithCategory
+import dev.android.anotheriptvplayer.data.local.M3uChannelEntity
 import dev.android.anotheriptvplayer.data.local.SeriesWithCategory
 import dev.android.anotheriptvplayer.data.local.VodStreamWithCategory
 import dev.android.anotheriptvplayer.model.Playlist
+import dev.android.anotheriptvplayer.model.PlaylistKind
 import dev.android.anotheriptvplayer.ui.LocalPlaylistContentStore
+import dev.android.anotheriptvplayer.ui.LocalPlaylistModeStore
 import dev.android.anotheriptvplayer.ui.LocalPlaylistRepository
+import dev.android.anotheriptvplayer.ui.components.PlaylistSwitcherButton
+import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
 
 /**
@@ -91,32 +98,59 @@ import kotlinx.coroutines.launch
 fun PlaylistDashboardScreen(
     playlistId: String,
     onBack: () -> Unit,
-    onOpenMovie: (Int) -> Unit,
-    onOpenSeries: (Int) -> Unit,
+    onOpenMovie: (playlistId: String, streamId: Int) -> Unit,
+    onOpenSeries: (playlistId: String, seriesId: Int) -> Unit,
     onOpenLiveCategory: (String) -> Unit,
     onOpenVodCategory: (String) -> Unit,
     onOpenSeriesCategory: (String) -> Unit,
     onOpenFavorites: (String) -> Unit,
-    onPlayLive: (streamId: Int) -> Unit,
+    onPlayLive: (playlistId: String, streamId: Int) -> Unit,
     appVersion: String,
     // Optional callbacks that surface Downloads / Watch History from the
     // settings tab. Default to no-op so the existing call sites in tests /
     // previews keep working.
     onOpenDownloads: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
-    onResumeEpisode: (episodeId: String) -> Unit = {},
+    onResumeEpisode: (playlistId: String, episodeId: String) -> Unit = { _, _ -> },
+    onPlayM3uChannel: (playlistId: String, channelId: String) -> Unit = { _, _ -> },
     onSwitchPlaylist: () -> Unit = {},
     onEditPlaylist: () -> Unit = {},
     onSignOut: () -> Unit = {},
+    onSelectPlaylist: (String) -> Unit = {},
+    onSelectMerged: () -> Unit = {},
+    onManagePlaylists: () -> Unit = {},
+    onUpgradeToMulti: () -> Unit = {},
 ) {
     val repository = LocalPlaylistRepository.current
     val store = LocalPlaylistContentStore.current
+    val modeStore = LocalPlaylistModeStore.current
     val scope = rememberCoroutineScope()
 
+    val isMerged = playlistId == PlaylistModeStore.MERGED_PLAYLIST_ID
+    val allPlaylists by repository.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    val setupMode by modeStore.setupMode.collectAsState()
+    val mergeStrategy by modeStore.categoryMergeStrategy.collectAsState()
+    val otherGroupLabel = stringResource(dev.android.anotheriptvplayer.R.string.m3u_other_group)
+
     var playlist by remember(playlistId) { mutableStateOf<Playlist?>(null) }
-    LaunchedEffect(playlistId) {
-        playlist = repository.find(playlistId)
-        playlist?.let { store.loadPlaylistSuspending(it) }
+    LaunchedEffect(playlistId, allPlaylists, mergeStrategy) {
+        if (isMerged) {
+            playlist = null
+            if (allPlaylists.isNotEmpty()) {
+                store.loadMergedPlaylistsSuspending(
+                    allPlaylists,
+                    ungroupedLabel = otherGroupLabel,
+                    mergeStrategy = mergeStrategy,
+                )
+            }
+        } else {
+            playlist = repository.find(playlistId)
+            playlist?.let { store.loadPlaylistSuspending(it) }
+        }
+    }
+
+    val activePlaylistIds = remember(isMerged, playlistId, allPlaylists) {
+        if (isMerged) allPlaylists.map { it.id } else listOf(playlistId)
     }
 
     val isLoading by store.isLoading.collectAsStateWithLifecycle()
@@ -129,6 +163,8 @@ fun PlaylistDashboardScreen(
     val liveByCategory by store.liveStreamsByCategoryId.collectAsStateWithLifecycle()
     val vodByCategory by store.vodStreamsByCategoryId.collectAsStateWithLifecycle()
     val seriesByCategory by store.seriesItemsByCategoryId.collectAsStateWithLifecycle()
+    val playlistNamesById by store.playlistNamesById.collectAsStateWithLifecycle()
+    val mergedM3uChannels by store.mergedM3uChannels.collectAsStateWithLifecycle()
 
     var currentPage by rememberSaveable { mutableIntStateOf(0) }
     // Picker sheet — opened from the list icon on content tabs. Holds the
@@ -153,8 +189,31 @@ fun PlaylistDashboardScreen(
 
     var refreshing by remember { mutableStateOf(false) }
     fun refresh() {
-        val current = playlist ?: return
         if (refreshing) return
+        if (isMerged) {
+            if (allPlaylists.isEmpty()) return
+            refreshing = true
+            scope.launch {
+                try {
+                    for (item in allPlaylists) {
+                        if (item.kind == PlaylistKind.XTREAM) {
+                            store.syncFromNetworkReplacingLocal(item) {}
+                        }
+                    }
+                    store.loadMergedPlaylistsSuspending(
+                        allPlaylists,
+                        forceReload = true,
+                        ungroupedLabel = otherGroupLabel,
+                        mergeStrategy = mergeStrategy,
+                    )
+                } catch (_: Exception) {
+                } finally {
+                    refreshing = false
+                }
+            }
+            return
+        }
+        val current = playlist ?: return
         refreshing = true
         scope.launch {
             try {
@@ -225,7 +284,7 @@ fun PlaylistDashboardScreen(
                     }
                     // Refresh is available on every screen.
                     IconButton(
-                        enabled = playlist != null && !isLoading && !refreshing,
+                        enabled = (isMerged || playlist != null) && !isLoading && !refreshing,
                         onClick = ::refresh,
                     ) {
                         if (refreshing) {
@@ -236,6 +295,16 @@ fun PlaylistDashboardScreen(
                         } else {
                             Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                         }
+                    }
+                    if (setupMode == PlaylistSetupMode.Multi || allPlaylists.size > 1) {
+                        PlaylistSwitcherButton(
+                            playlists = allPlaylists,
+                            activePlaylistId = playlistId,
+                            isMerged = isMerged,
+                            onSelectPlaylist = onSelectPlaylist,
+                            onSelectMerged = onSelectMerged,
+                            onManagePlaylists = onManagePlaylists,
+                        )
                     }
                 },
             )
@@ -260,8 +329,19 @@ fun PlaylistDashboardScreen(
                     modifier = Modifier.padding(innerPadding),
                     message = loadError ?: "Bilinmeyen hata",
                     onRetry = {
-                        val current = playlist ?: return@ErrorState
-                        scope.launch { store.loadPlaylistSuspending(current) }
+                        if (isMerged) {
+                            scope.launch {
+                                store.loadMergedPlaylistsSuspending(
+                                    allPlaylists,
+                                    forceReload = true,
+                                    ungroupedLabel = otherGroupLabel,
+                                    mergeStrategy = mergeStrategy,
+                                )
+                            }
+                        } else {
+                            val current = playlist ?: return@ErrorState
+                            scope.launch { store.loadPlaylistSuspending(current) }
+                        }
                     },
                 )
             isLoading && liveCats.isEmpty() && vodCats.isEmpty() && seriesCats.isEmpty() ->
@@ -296,13 +376,20 @@ fun PlaylistDashboardScreen(
                             byCategoryId = liveByCategory,
                             query = activeQuery,
                             streamsLoading = !streamsLoaded,
+                            playlistNamesById = if (isMerged) playlistNamesById else emptyMap(),
+                            mergedM3uChannels = if (isMerged) mergedM3uChannels else emptyMap(),
                             onOpenCategory = onOpenLiveCategory,
-                            onPlayChannel = onPlayLive,
+                            onPlayChannel = { pid, sid ->
+                                val m3u = if (isMerged) mergedM3uChannels[sid] else null
+                                if (m3u != null) onPlayM3uChannel(m3u.playlistId, m3u.id)
+                                else onPlayLive(pid, sid)
+                            },
                             onResumeMovie = onOpenMovie,
                             onResumeEpisode = onResumeEpisode,
                         )
                         1 -> MoviesTabBody(
                             playlistId = playlistId,
+                            activePlaylistIds = activePlaylistIds,
                             categories = vodCats,
                             byCategoryId = vodByCategory,
                             query = activeQuery,
@@ -315,6 +402,7 @@ fun PlaylistDashboardScreen(
                         )
                         2 -> SeriesTabBody(
                             playlistId = playlistId,
+                            activePlaylistIds = activePlaylistIds,
                             categories = seriesCats,
                             byCategoryId = seriesByCategory,
                             query = activeQuery,
@@ -333,6 +421,10 @@ fun PlaylistDashboardScreen(
                             onSwitchPlaylist = onSwitchPlaylist,
                             onEditPlaylist = onEditPlaylist,
                             onSignOut = onSignOut,
+                            onManagePlaylists = onManagePlaylists,
+                            onSwitchToMerged = onSelectMerged,
+                            onSwitchToManual = onSelectPlaylist,
+                            onUpgradeToMulti = onUpgradeToMulti,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -469,10 +561,12 @@ private fun LiveTabBody(
     byCategoryId: Map<String, List<LiveStreamWithCategory>>,
     streamsLoading: Boolean,
     query: String,
+    playlistNamesById: Map<String, String> = emptyMap(),
+    mergedM3uChannels: Map<Int, M3uChannelEntity> = emptyMap(),
     onOpenCategory: (String) -> Unit,
-    onPlayChannel: (Int) -> Unit,
-    onResumeMovie: (Int) -> Unit = {},
-    onResumeEpisode: (String) -> Unit = {},
+    onPlayChannel: (playlistId: String, streamId: Int) -> Unit,
+    onResumeMovie: (playlistId: String, streamId: Int) -> Unit = { _, _ -> },
+    onResumeEpisode: (playlistId: String, episodeId: String) -> Unit = { _, _ -> },
 ) {
     val hiddenStore = dev.android.anotheriptvplayer.ui.LocalHiddenCategoryStore.current
     val hiddenIds by hiddenStore.observeHidden(playlistId, "live")
@@ -491,21 +585,24 @@ private fun LiveTabBody(
         streamsLoading = streamsLoading,
         onPlayChannel = onPlayChannel,
         query = query,
+        playlistNamesById = playlistNamesById,
+        mergedM3uChannels = mergedM3uChannels,
     )
 }
 
 @Composable
 private fun MoviesTabBody(
     playlistId: String,
+    activePlaylistIds: List<String>,
     categories: List<CategoryEntity>,
     byCategoryId: Map<String, List<VodStreamWithCategory>>,
     streamsLoading: Boolean,
     query: String,
-    onOpenMovie: (Int) -> Unit,
+    onOpenMovie: (playlistId: String, streamId: Int) -> Unit,
     onOpenCategory: (String) -> Unit,
-    onResumeMovie: (Int) -> Unit = {},
-    onResumeEpisode: (String) -> Unit = {},
-    onPlayLive: (Int) -> Unit = {},
+    onResumeMovie: (playlistId: String, streamId: Int) -> Unit = { _, _ -> },
+    onResumeEpisode: (playlistId: String, episodeId: String) -> Unit = { _, _ -> },
+    onPlayLive: (playlistId: String, streamId: Int) -> Unit = { _, _ -> },
 ) {
     val hiddenStore = dev.android.anotheriptvplayer.ui.LocalHiddenCategoryStore.current
     val hiddenIds by hiddenStore.observeHidden(playlistId, "vod")
@@ -523,7 +620,7 @@ private fun MoviesTabBody(
             visibleCategories
                 .flatMap { byCategoryId[it.id].orEmpty() }
                 .filter { CatalogTextSearch.matchesCompiled(tokens, it.stream.name) }
-                .distinctBy { it.stream.streamId }
+                .distinctBy { it.id }
         }
         if (results.isEmpty()) {
             EmptyTab(message = "No movies found")
@@ -539,7 +636,7 @@ private fun MoviesTabBody(
                         name = row.stream.name,
                         coverUrl = row.stream.streamIcon,
                         kind = ImageKind.Movie,
-                        onClick = { onOpenMovie(row.stream.streamId) },
+                        onClick = { onOpenMovie(row.stream.playlistId, row.stream.streamId) },
                     )
                 }
             }
@@ -552,7 +649,7 @@ private fun MoviesTabBody(
     ) {
         item(key = "continue-watching") {
             ContinueWatchingShelf(
-                playlistId = playlistId,
+                playlistIds = activePlaylistIds,
                 onResumeMovie = onResumeMovie,
                 onResumeSeries = onResumeEpisode,
                 onPlayLive = onPlayLive,
@@ -560,7 +657,7 @@ private fun MoviesTabBody(
         }
         item(key = "recently-added") {
             RecentlyAddedShelf(
-                playlistId = playlistId,
+                playlistIds = activePlaylistIds,
                 onOpenMovie = onOpenMovie,
             )
         }
@@ -581,7 +678,7 @@ private fun MoviesTabBody(
                             name = row.stream.name,
                             coverUrl = row.stream.streamIcon,
                             kind = ImageKind.Movie,
-                            onClick = { onOpenMovie(row.stream.streamId) },
+                            onClick = { onOpenMovie(row.stream.playlistId, row.stream.streamId) },
                         )
                     }
                 }
@@ -593,15 +690,16 @@ private fun MoviesTabBody(
 @Composable
 private fun SeriesTabBody(
     playlistId: String,
+    activePlaylistIds: List<String>,
     categories: List<CategoryEntity>,
     byCategoryId: Map<String, List<SeriesWithCategory>>,
     streamsLoading: Boolean,
     query: String,
-    onOpenSeries: (Int) -> Unit,
+    onOpenSeries: (playlistId: String, seriesId: Int) -> Unit,
     onOpenCategory: (String) -> Unit,
-    onResumeMovie: (Int) -> Unit = {},
-    onResumeEpisode: (String) -> Unit = {},
-    onPlayLive: (Int) -> Unit = {},
+    onResumeMovie: (playlistId: String, streamId: Int) -> Unit = { _, _ -> },
+    onResumeEpisode: (playlistId: String, episodeId: String) -> Unit = { _, _ -> },
+    onPlayLive: (playlistId: String, streamId: Int) -> Unit = { _, _ -> },
 ) {
     val hiddenStore = dev.android.anotheriptvplayer.ui.LocalHiddenCategoryStore.current
     val hiddenIds by hiddenStore.observeHidden(playlistId, "series")
@@ -619,7 +717,7 @@ private fun SeriesTabBody(
             visibleCategories
                 .flatMap { byCategoryId[it.id].orEmpty() }
                 .filter { CatalogTextSearch.matchesCompiled(tokens, it.series.name) }
-                .distinctBy { it.series.seriesId }
+                .distinctBy { it.id }
         }
         if (results.isEmpty()) {
             EmptyTab(message = "No series found")
@@ -635,7 +733,7 @@ private fun SeriesTabBody(
                         name = row.series.name,
                         coverUrl = row.series.cover,
                         kind = ImageKind.Series,
-                        onClick = { onOpenSeries(row.series.seriesId) },
+                        onClick = { onOpenSeries(row.series.playlistId, row.series.seriesId) },
                     )
                 }
             }
@@ -648,7 +746,7 @@ private fun SeriesTabBody(
     ) {
         item(key = "continue-watching") {
             ContinueWatchingShelf(
-                playlistId = playlistId,
+                playlistIds = activePlaylistIds,
                 onResumeMovie = onResumeMovie,
                 onResumeSeries = onResumeEpisode,
                 onPlayLive = onPlayLive,
@@ -671,7 +769,7 @@ private fun SeriesTabBody(
                             name = row.series.name,
                             coverUrl = row.series.cover,
                             kind = ImageKind.Series,
-                            onClick = { onOpenSeries(row.series.seriesId) },
+                            onClick = { onOpenSeries(row.series.playlistId, row.series.seriesId) },
                         )
                     }
                 }

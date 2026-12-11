@@ -30,9 +30,23 @@ class M3uFavoriteStore(private val database: AppDatabase) {
 
     /** Begin observing the favourites of the supplied playlist. Cancels any prior observation. */
     fun track(playlistId: String) {
+        track(listOf(playlistId))
+    }
+
+    /** Begin observing favourites across 1–3 playlists (for merged M3U mode). */
+    fun track(playlistIds: List<String>) {
         observationJob?.cancel()
+        if (playlistIds.isEmpty()) {
+            _favoriteIds.value = emptySet()
+            return
+        }
         observationJob = scope.launch {
-            database.m3uFavoriteDao().observeFavoriteIds(playlistId).collectLatest { ids ->
+            val flow = if (playlistIds.size == 1) {
+                database.m3uFavoriteDao().observeFavoriteIds(playlistIds.first())
+            } else {
+                database.m3uFavoriteDao().observeFavoriteIdsForPlaylists(playlistIds)
+            }
+            flow.collectLatest { ids ->
                 _favoriteIds.value = ids.toSet()
             }
         }

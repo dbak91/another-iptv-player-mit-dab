@@ -8,11 +8,13 @@ import dev.android.anotheriptvplayer.data.local.AppDatabase
 import dev.android.anotheriptvplayer.data.local.CategoryEntity
 import dev.android.anotheriptvplayer.data.local.LiveStreamEntity
 import dev.android.anotheriptvplayer.data.local.LiveStreamWithCategory
+import dev.android.anotheriptvplayer.data.local.M3uChannelEntity
 import dev.android.anotheriptvplayer.data.local.SeriesEntity
 import dev.android.anotheriptvplayer.data.local.SeriesWithCategory
 import dev.android.anotheriptvplayer.data.local.VodStreamEntity
 import dev.android.anotheriptvplayer.data.local.VodStreamWithCategory
 import dev.android.anotheriptvplayer.model.Playlist
+import dev.android.anotheriptvplayer.model.PlaylistKind
 import dev.android.anotheriptvplayer.networking.XtreamApiClient
 import dev.android.anotheriptvplayer.networking.XtreamCategory
 import kotlinx.coroutines.CoroutineScope
@@ -106,6 +108,20 @@ class PlaylistContentStore(
     val seriesItemsByCategoryId: StateFlow<Map<String, List<SeriesWithCategory>>> =
         _seriesItemsByCategoryId.asStateFlow()
 
+    private val _isMergedMode = MutableStateFlow(false)
+    val isMergedMode: StateFlow<Boolean> = _isMergedMode.asStateFlow()
+
+    private val _mergedPlaylistIds = MutableStateFlow<List<String>>(emptyList())
+    val mergedPlaylistIds: StateFlow<List<String>> = _mergedPlaylistIds.asStateFlow()
+
+    @Volatile private var activeMergeStrategy: CategoryMergeStrategy? = null
+
+    private val _playlistNamesById = MutableStateFlow<Map<String, String>>(emptyMap())
+    val playlistNamesById: StateFlow<Map<String, String>> = _playlistNamesById.asStateFlow()
+
+    private val _mergedM3uChannels = MutableStateFlow<Map<Int, M3uChannelEntity>>(emptyMap())
+    val mergedM3uChannels: StateFlow<Map<Int, M3uChannelEntity>> = _mergedM3uChannels.asStateFlow()
+
     fun loadPlaylist(playlist: Playlist) {
         scope.launch { loadPlaylistSuspending(playlist) }
     }
@@ -124,6 +140,10 @@ class PlaylistContentStore(
         if (_activePlaylistId.value != playlist.id) {
             clearLists()
             _activePlaylistId.value = playlist.id
+            _isMergedMode.value = false
+            _mergedPlaylistIds.value = listOf(playlist.id)
+            _playlistNamesById.value = mapOf(playlist.id to playlist.name)
+            _mergedM3uChannels.value = emptyMap()
             _isLoading.value = true
         } else if (_liveCategories.value.isEmpty()) {
             _isLoading.value = true
@@ -164,6 +184,117 @@ class PlaylistContentStore(
         } catch (e: Throwable) {
             if (loadToken != token) return
             Log.e(TAG, "loadPlaylist failed", e)
+            _loadError.value = e.message ?: e.javaClass.simpleName
+            _loadingMessage.value = null
+            _isLoading.value = false
+        }
+    }
+
+    /**
+     * Loads and merges 2–3 playlists into the active store flows.
+     *
+     * Bootstraps any un-synced Xtream playlists first, then pulls categories,
+     * streams, and M3U channels from SQLite and merges them via [CatalogMerger].
+     */
+    suspend fun loadMergedPlaylistsSuspending(
+        playlists: List<Playlist>,
+        forceReload: Boolean = false,
+        ungroupedLabel: String = "Other",
+        mergeStrategy: CategoryMergeStrategy = CategoryMergeStrategy.Fuzzy,
+    ) {
+        if (playlists.isEmpty()) return
+        val ids = playlists.map { it.id }
+        val token = UUID.randomUUID()
+        loadToken = token
+
+        _loadError.value = null
+        _loadingMessage.value = null
+
+        val sameActive = _activePlaylistId.value == PlaylistModeStore.MERGED_PLAYLIST_ID &&
+            _mergedPlaylistIds.value == ids &&
+            activeMergeStrategy == mergeStrategy &&
+            !forceReload
+
+        if (!sameActive) {
+            clearLists()
+            _activePlaylistId.value = PlaylistModeStore.MERGED_PLAYLIST_ID
+            _isMergedMode.value = true
+            _mergedPlaylistIds.value = ids
+            activeMergeStrategy = mergeStrategy
+            _playlistNamesById.value = playlists.associate { it.id to it.name }
+            _isLoading.value = true
+        } else if (_liveCategories.value.isEmpty() && _vodCategories.value.isEmpty() && _seriesCategories.value.isEmpty()) {
+            _isLoading.value = true
+        }
+
+        try {
+            for (playlist in playlists) {
+                if (playlist.kind == PlaylistKind.XTREAM && needsNetworkBootstrap(playlist.id)) {
+                    _isLoading.value = true
+                    _loadingMessage.value = "${playlist.name}: ${appContext.getString(R.string.sync_preparing)}"
+                    syncFromNetworkReplacingLocal(playlist) { msg ->
+                        if (loadToken == token) _loadingMessage.value = "${playlist.name}: $msg"
+                    }
+                    if (loadToken != token) return
+                }
+            }
+
+            if (loadToken != token) return
+            _loadingMessage.value = appContext.getString(R.string.sync_list_preparing)
+
+            val slices = kotlinx.coroutines.coroutineScope {
+                playlists.map { pl ->
+                    async {
+                        if (pl.kind == PlaylistKind.M3U) {
+                            val raw = database.m3uChannelDao().getByPlaylist(pl.id)
+                            val filtered = if (pl.filterAdultContent) {
+                                raw.filterNot {
+                                    AdultContentFilter.isAdultCategoryName(it.groupTitle.orEmpty()) ||
+                                        AdultContentFilter.isAdultCategoryName(it.name)
+                                }
+                            } else raw
+                            CatalogMerger.PlaylistCatalogSlice(playlist = pl, m3uChannels = filtered)
+                        } else {
+                            val cats = fetchCategoriesOnly(pl.id)
+                            val streams = parallelStreams(pl.id)
+                            CatalogMerger.PlaylistCatalogSlice(
+                                playlist = pl,
+                                liveCategories = cats.live,
+                                vodCategories = cats.vod,
+                                seriesCategories = cats.series,
+                                liveStreams = streams.live,
+                                vodStreams = streams.vod,
+                                seriesItems = streams.series,
+                            )
+                        }
+                    }
+                }.awaitAll()
+            }
+            if (loadToken != token) return
+
+            val merged = CatalogMerger.merge(
+                slices = slices,
+                ungroupedLabel = ungroupedLabel,
+                strategy = mergeStrategy,
+            )
+            if (loadToken != token) return
+
+            _liveCategories.value = merged.liveCategories
+            _vodCategories.value = merged.vodCategories
+            _seriesCategories.value = merged.seriesCategories
+            _liveStreams.value = merged.liveStreams
+            _vodStreams.value = merged.vodStreams
+            _seriesItems.value = merged.seriesItems
+            _liveStreamsByCategoryId.value = merged.liveByCategoryId
+            _vodStreamsByCategoryId.value = merged.vodByCategoryId
+            _seriesItemsByCategoryId.value = merged.seriesByCategoryId
+            _mergedM3uChannels.value = merged.m3uBySyntheticId
+            _streamsLoaded.value = true
+            _loadingMessage.value = null
+            _isLoading.value = false
+        } catch (e: Throwable) {
+            if (loadToken != token) return
+            Log.e(TAG, "loadMergedPlaylists failed", e)
             _loadError.value = e.message ?: e.javaClass.simpleName
             _loadingMessage.value = null
             _isLoading.value = false
@@ -212,6 +343,7 @@ class PlaylistContentStore(
         _liveStreamsByCategoryId.value = emptyMap()
         _vodStreamsByCategoryId.value = emptyMap()
         _seriesItemsByCategoryId.value = emptyMap()
+        _mergedM3uChannels.value = emptyMap()
         _streamsLoaded.value = false
     }
 
@@ -240,6 +372,18 @@ class PlaylistContentStore(
         vodCount = database.vodStreamDao().countForPlaylist(playlistId),
         seriesCount = database.seriesDao().countForPlaylist(playlistId),
     )
+
+    suspend fun fetchStats(playlistIds: List<String>): CatalogStats {
+        var live = 0
+        var vod = 0
+        var series = 0
+        for (pid in playlistIds) {
+            live += database.liveStreamDao().countForPlaylist(pid) + database.m3uChannelDao().countForPlaylist(pid)
+            vod += database.vodStreamDao().countForPlaylist(pid)
+            series += database.seriesDao().countForPlaylist(pid)
+        }
+        return CatalogStats(liveCount = live, vodCount = vod, seriesCount = series)
+    }
 
     private suspend fun fetchCategoriesOnly(playlistId: String): CategoriesBundle {
         val dao = database.categoryDao()

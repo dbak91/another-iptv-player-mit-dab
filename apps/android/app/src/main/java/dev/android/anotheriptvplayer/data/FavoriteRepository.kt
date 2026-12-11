@@ -35,6 +35,18 @@ class FavoriteRepository(private val dao: FavoriteDao) {
     fun observeSeries(playlistId: String): Flow<List<SeriesWithCategory>> =
         dao.observeFavoriteSeries(playlistId)
 
+    fun observeLive(playlistIds: List<String>): Flow<List<LiveStreamWithCategory>> =
+        if (playlistIds.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
+        else dao.observeFavoriteLiveForPlaylists(playlistIds)
+
+    fun observeVod(playlistIds: List<String>): Flow<List<VodStreamWithCategory>> =
+        if (playlistIds.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
+        else dao.observeFavoriteVodForPlaylists(playlistIds)
+
+    fun observeSeries(playlistIds: List<String>): Flow<List<SeriesWithCategory>> =
+        if (playlistIds.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
+        else dao.observeFavoriteSeriesForPlaylists(playlistIds)
+
     suspend fun setFavorite(
         streamId: Int,
         playlistId: String,

@@ -233,4 +233,42 @@
     <string name="settings_device_mode_label">Device mode</string>
     <string name="settings_device_mode_phone">Phone / Tablet (tap to switch to TV)</string>
     <string name="settings_device_mode_tv">TV / Fire Stick (tap to switch to Phone)</string>
+
+    <!-- Multi-playlist onboarding & switcher -->
+    <string name="playlist_mode_title">How many playlists?</string>
+    <string name="playlist_mode_subtitle">Use one playlist or add up to three and merge or switch between them.</string>
+    <string name="playlist_mode_single_title">Single Playlist</string>
+    <string name="playlist_mode_single_subtitle">Normal single-playlist setup</string>
+    <string name="playlist_mode_multi_title">Multi-Playlist (up to 3)</string>
+    <string name="playlist_mode_multi_subtitle">Add 2–3 playlists and merge or switch from top right</string>
+    <string name="multi_setup_title">Multi-Playlist Setup</string>
+    <string name="multi_setup_subtitle">Add up to 3 Xtream or M3U playlists, then choose to merge them or switch manually from the top right.</string>
+    <string name="multi_setup_empty_hint">Add 1 to 3 playlists below to get started.</string>
+    <string name="multi_setup_add_xtream">Add Xtream</string>
+    <string name="multi_setup_add_m3u">Add M3U</string>
+    <string name="multi_setup_max_reached">Maximum of %1$d playlists reached.</string>
+    <string name="multi_setup_mode_header">How should your playlists work?</string>
+    <string name="multi_setup_manual_title">Manual Switcher</string>
+    <string name="multi_setup_manual_subtitle">Switch playlists anytime from the top-right corner.</string>
+    <string name="multi_setup_merge_title">Attempt Merge</string>
+    <string name="multi_setup_merge_subtitle">Combine matching categories and catalogs across your playlists.</string>
+    <string name="multi_setup_merge_need_two">Add 2 or 3 playlists to enable merge.</string>
+    <string name="multi_setup_continue_merged">Open Merged Catalog (%1$d playlists)</string>
+    <string name="multi_setup_continue_manual">Open with Top-Right Switcher</string>
+    <string name="multi_setup_use_single">Use single</string>
+    <string name="switcher_merged_label">Merged (%1$d)</string>
+    <string name="switcher_manage_playlists">Manage playlists (%1$d/%2$d)</string>
+    <string name="settings_card_playlists">Playlists &amp; Mode</string>
+    <string name="settings_playlists_manage">Manage playlists (%1$d/%2$d)</string>
+    <string name="settings_playlists_mode_merged">Merged catalog (tap to switch to Manual)</string>
+    <string name="settings_playlists_mode_manual">Manual switcher (tap to attempt Merge)</string>
+    <string name="settings_playlists_upgrade_multi">Switch to Multi-Playlist (up to 3)</string>
+    <string name="settings_re_download_all">Re-download all catalogs</string>
+    <string name="merge_strategy_header">Category merge matching</string>
+    <string name="merge_strategy_fuzzy_title">Attempt Fuzzy Match</string>
+    <string name="merge_strategy_fuzzy_subtitle">Matches similar category names (e.g. \"UK | Sports HD\" and \"UK Sports\").</string>
+    <string name="merge_strategy_exact_title">Strict Exact Match Only</string>
+    <string name="merge_strategy_exact_subtitle">Only merges categories whose names match identically.</string>
+    <string name="settings_merge_strategy_fuzzy">Category matching: Attempt fuzzy match (tap for exact)</string>
+    <string name="settings_merge_strategy_exact">Category matching: Strict exact match only (tap for fuzzy)</string>
 </resources>

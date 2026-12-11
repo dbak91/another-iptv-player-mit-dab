@@ -14,6 +14,7 @@ import dev.android.anotheriptvplayer.data.M3uFavoriteStore
 import dev.android.anotheriptvplayer.data.M3uImporter
 import dev.android.anotheriptvplayer.data.PlayerPreferences
 import dev.android.anotheriptvplayer.data.PlaylistContentStore
+import dev.android.anotheriptvplayer.data.PlaylistModeStore
 import dev.android.anotheriptvplayer.data.PlaylistRepository
 import dev.android.anotheriptvplayer.data.RatingManager
 import dev.android.anotheriptvplayer.data.SeriesRepository
@@ -115,6 +116,7 @@ class AnotherIptvPlayerApp : Application() {
      */
     val playerPreferences: PlayerPreferences by lazy { PlayerPreferences(this) }
     val deviceModeStore: DeviceModeStore by lazy { DeviceModeStore(this) }
+    val playlistModeStore: PlaylistModeStore by lazy { PlaylistModeStore(this) }
 
     /** User-chosen background image shown behind every screen. */
     val backgroundStore: BackgroundStore by lazy { BackgroundStore(this) }

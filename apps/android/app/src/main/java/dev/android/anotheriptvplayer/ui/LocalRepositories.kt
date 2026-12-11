@@ -8,6 +8,7 @@ import dev.android.anotheriptvplayer.data.HiddenCategoryStore
 import dev.android.anotheriptvplayer.data.LastPlaylistStore
 import dev.android.anotheriptvplayer.data.PlayerPreferences
 import dev.android.anotheriptvplayer.data.PlaylistContentStore
+import dev.android.anotheriptvplayer.data.PlaylistModeStore
 import dev.android.anotheriptvplayer.data.PlaylistRepository
 import dev.android.anotheriptvplayer.data.SeriesRepository
 import dev.android.anotheriptvplayer.data.VodRepository
@@ -68,4 +69,8 @@ val LocalDeviceMode = staticCompositionLocalOf { DeviceMode.Mobile }
 
 val LocalDeviceModeStore = staticCompositionLocalOf<DeviceModeStore> {
     error("DeviceModeStore not provided - wrap the UI in CompositionLocalProvider.")
+}
+
+val LocalPlaylistModeStore = staticCompositionLocalOf<PlaylistModeStore> {
+    error("PlaylistModeStore not provided - wrap the UI in CompositionLocalProvider.")
 }

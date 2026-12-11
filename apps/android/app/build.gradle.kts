@@ -22,8 +22,8 @@ android {
         // 22 = Fire OS 5 (Fire TV Stick 2nd gen). libmpv is built for API 21.
         minSdk = 22
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

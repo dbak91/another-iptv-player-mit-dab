@@ -1,5 +1,6 @@
 package dev.android.anotheriptvplayer.ui
 
+import android.app.Activity
 import android.net.Uri
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,11 +13,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import dev.android.anotheriptvplayer.data.MultiViewMode
+import dev.android.anotheriptvplayer.data.PlaylistModeStore
+import dev.android.anotheriptvplayer.data.PlaylistSetupMode
 import kotlinx.coroutines.launch
 import dev.android.anotheriptvplayer.ui.dashboard.M3uDashboardScreen
 import dev.android.anotheriptvplayer.ui.dashboard.PlaylistDashboardScreen
@@ -29,6 +34,8 @@ import dev.android.anotheriptvplayer.ui.dashboard.category.SeriesCategoryDetailS
 import dev.android.anotheriptvplayer.ui.dashboard.detail.MovieDetailScreen
 import dev.android.anotheriptvplayer.ui.dashboard.detail.SeriesDetailScreen
 import dev.android.anotheriptvplayer.ui.favorites.FavoritesScreen
+import dev.android.anotheriptvplayer.ui.onboarding.MultiPlaylistSetupScreen
+import dev.android.anotheriptvplayer.ui.onboarding.PlaylistModeScreen
 import dev.android.anotheriptvplayer.ui.player.PlayerScreen
 import dev.android.anotheriptvplayer.ui.player.PlayerViewModel
 import dev.android.anotheriptvplayer.ui.playlist.AddM3UPlaylistScreen
@@ -39,6 +46,8 @@ import dev.android.anotheriptvplayer.ui.playlist.PlaylistScreen
 private object Routes {
     /** Blank entry route that decides where to go once the playlists have loaded. */
     const val START = "start"
+    const val PLAYLIST_MODE = "playlist_mode"
+    const val MULTI_SETUP = "multi_setup"
     const val PLAYLISTS = "playlists"
     const val ADD_XTREAM = "add_xtream"
     const val ADD_M3U = "add_m3u"
@@ -110,22 +119,31 @@ fun AppNavigation() {
     val navController = rememberNavController()
     val lastPlaylistStore = LocalLastPlaylistStore.current
     val playlistRepository = LocalPlaylistRepository.current
+    val playlistModeStore = LocalPlaylistModeStore.current
+    val contentStore = LocalPlaylistContentStore.current
     val scope = rememberCoroutineScope()
+    val activity = LocalContext.current as? Activity
 
     val playlists by playlistRepository.observeAll().collectAsState(initial = null)
+    val setupMode by playlistModeStore.setupMode.collectAsState()
+    val multiViewMode by playlistModeStore.multiViewMode.collectAsState()
 
     fun openPlaylist(id: String) {
-        lastPlaylistStore.write(id)
+        if (id != PlaylistModeStore.MERGED_PLAYLIST_ID) {
+            lastPlaylistStore.write(id)
+        }
+        val popRoot = if (setupMode == PlaylistSetupMode.Multi) navController.graph.id else Routes.PLAYLISTS
         navController.navigate(Routes.dashboard(id)) {
-            popUpTo(Routes.PLAYLISTS) { inclusive = false }
+            popUpTo(popRoot) { inclusive = setupMode == PlaylistSetupMode.Multi }
             launchSingleTop = true
         }
     }
 
     fun backToPlaylists() {
         lastPlaylistStore.clear()
-        if (!navController.popBackStack(Routes.PLAYLISTS, inclusive = false)) {
-            navController.navigate(Routes.PLAYLISTS) {
+        val fallbackRoute = if (setupMode == PlaylistSetupMode.Multi) Routes.MULTI_SETUP else Routes.PLAYLISTS
+        if (!navController.popBackStack(fallbackRoute, inclusive = false)) {
+            navController.navigate(fallbackRoute) {
                 popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
             }
@@ -142,25 +160,117 @@ fun AppNavigation() {
         popExitTransition = { fadeOut(tween(120)) },
     ) {
         composable(route = Routes.START) {
-            // Blank until the playlist table has been read, then resume the last
-            // opened playlist if it still exists or show the playlist list.
+            // Blank until the playlist table has been read, then resume or open the chooser.
             LaunchedEffect(playlists) {
                 val list = playlists ?: return@LaunchedEffect
-                val savedId = lastPlaylistStore.read()
-                val resume = savedId?.let { id -> list.firstOrNull { it.id == id } }
-                if (resume != null) {
-                    navController.navigate(Routes.dashboard(resume.id)) {
+                if (list.isNotEmpty()) {
+                    if (setupMode == null) {
+                        playlistModeStore.setSetupMode(
+                            if (list.size > 1) PlaylistSetupMode.Multi else PlaylistSetupMode.Single,
+                        )
+                    }
+                    val effectiveSetup = setupMode
+                        ?: if (list.size > 1) PlaylistSetupMode.Multi else PlaylistSetupMode.Single
+                    if (effectiveSetup == PlaylistSetupMode.Multi &&
+                        multiViewMode == MultiViewMode.Merged &&
+                        list.size >= 2
+                    ) {
+                        navController.navigate(Routes.dashboard(PlaylistModeStore.MERGED_PLAYLIST_ID)) {
+                            popUpTo(Routes.START) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                        return@LaunchedEffect
+                    }
+                    val savedId = lastPlaylistStore.read()
+                    val resume = savedId?.let { id -> list.firstOrNull { it.id == id } }
+                        ?: if (effectiveSetup == PlaylistSetupMode.Multi) list.first() else null
+                    if (resume != null) {
+                        navController.navigate(Routes.dashboard(resume.id)) {
+                            popUpTo(Routes.START) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                        return@LaunchedEffect
+                    }
+                    if (savedId != null) lastPlaylistStore.clear()
+                    val emptyTarget = if (effectiveSetup == PlaylistSetupMode.Multi) Routes.MULTI_SETUP else Routes.PLAYLISTS
+                    navController.navigate(emptyTarget) {
                         popUpTo(Routes.START) { inclusive = true }
                         launchSingleTop = true
                     }
                 } else {
-                    if (savedId != null) lastPlaylistStore.clear()
-                    navController.navigate(Routes.PLAYLISTS) {
+                    lastPlaylistStore.clear()
+                    val target = when (setupMode) {
+                        null -> Routes.PLAYLIST_MODE
+                        PlaylistSetupMode.Single -> Routes.PLAYLISTS
+                        PlaylistSetupMode.Multi -> Routes.MULTI_SETUP
+                    }
+                    navController.navigate(target) {
                         popUpTo(Routes.START) { inclusive = true }
                         launchSingleTop = true
                     }
                 }
             }
+        }
+
+        composable(route = Routes.PLAYLIST_MODE) {
+            PlaylistModeScreen(
+                onSelect = { chosen ->
+                    playlistModeStore.setSetupMode(chosen)
+                    val dest = if (chosen == PlaylistSetupMode.Single) {
+                        Routes.PLAYLISTS
+                    } else {
+                        Routes.MULTI_SETUP
+                    }
+                    navController.navigate(dest) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+
+        composable(route = Routes.MULTI_SETUP) {
+            val list = playlists.orEmpty()
+            MultiPlaylistSetupScreen(
+                onAddXtream = { navController.navigate(Routes.addXtream()) },
+                onAddM3u = { navController.navigate(Routes.addM3u()) },
+                onEditXtream = { id -> navController.navigate(Routes.addXtream(id)) },
+                onEditM3u = { id -> navController.navigate(Routes.addM3u(id)) },
+                onContinue = { mode, currentList ->
+                    playlistModeStore.setSetupMode(PlaylistSetupMode.Multi)
+                    playlistModeStore.setMultiViewMode(mode)
+                    if (mode == MultiViewMode.Merged && currentList.size >= 2) {
+                        openPlaylist(PlaylistModeStore.MERGED_PLAYLIST_ID)
+                    } else {
+                        val resume = currentList.firstOrNull { it.id == lastPlaylistStore.read() }
+                            ?: currentList.firstOrNull()
+                        if (resume != null) openPlaylist(resume.id)
+                    }
+                },
+                onBack = if (list.isNotEmpty() && navController.previousBackStackEntry != null) {
+                    {
+                        if (multiViewMode == MultiViewMode.Merged && list.size >= 2) {
+                            openPlaylist(PlaylistModeStore.MERGED_PLAYLIST_ID)
+                        } else {
+                            val resume = list.firstOrNull { it.id == lastPlaylistStore.read() } ?: list.first()
+                            openPlaylist(resume.id)
+                        }
+                    }
+                } else if (list.isEmpty()) {
+                    {
+                        playlistModeStore.clearSetupMode()
+                        navController.navigate(Routes.PLAYLIST_MODE) {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                        }
+                    }
+                } else null,
+                onSwitchToSingle = {
+                    playlistModeStore.setSetupMode(PlaylistSetupMode.Single)
+                    navController.navigate(Routes.PLAYLISTS) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                    }
+                },
+            )
         }
 
         composable(route = Routes.PLAYLISTS) {
@@ -184,11 +294,14 @@ fun AppNavigation() {
             ),
         ) { backStackEntry ->
             val editingId = backStackEntry.arguments?.getString(ARG_PLAYLIST_ID)
+            val nextNum = (playlists?.size ?: 0) + 1
             AddXtreamPlaylistScreen(
                 editingPlaylistId = editingId,
+                defaultName = if (editingId == null && setupMode == PlaylistSetupMode.Multi) "Playlist $nextNum" else null,
                 onCancel = { navController.popBackStack() },
                 onSaved = { id ->
-                    if (editingId != null) {
+                    if (editingId != null || setupMode == PlaylistSetupMode.Multi) {
+                        lastPlaylistStore.write(id)
                         navController.popBackStack()
                     } else {
                         openPlaylist(id)
@@ -212,7 +325,8 @@ fun AppNavigation() {
                 editingPlaylistId = editingId,
                 onCancel = { navController.popBackStack() },
                 onSaved = { id ->
-                    if (editingId != null) {
+                    if (editingId != null || setupMode == PlaylistSetupMode.Multi) {
+                        lastPlaylistStore.write(id)
                         navController.popBackStack()
                     } else {
                         openPlaylist(id)
@@ -232,43 +346,92 @@ fun AppNavigation() {
         ) { backStackEntry ->
             val id = backStackEntry.arguments?.getString(ARG_PLAYLIST_ID)
                 ?: return@composable
+            val isMerged = id == PlaylistModeStore.MERGED_PLAYLIST_ID
+            val currentPlaylists = playlists.orEmpty()
 
             // Branch on playlist kind: Xtream dashboards have the
             // Live/VOD/Series triple, M3U has one flat channel list.
-            var resolvedKind by androidx.compose.runtime.remember(id) {
+            var resolvedKind by androidx.compose.runtime.remember(id, currentPlaylists) {
                 androidx.compose.runtime.mutableStateOf<PlaylistKind?>(null)
             }
-            androidx.compose.runtime.LaunchedEffect(id) {
-                resolvedKind = playlistRepository.find(id)?.kind ?: PlaylistKind.XTREAM
+            androidx.compose.runtime.LaunchedEffect(id, currentPlaylists) {
+                resolvedKind = if (isMerged) {
+                    if (currentPlaylists.isNotEmpty() && currentPlaylists.all { it.kind == PlaylistKind.M3U }) {
+                        PlaylistKind.M3U
+                    } else {
+                        PlaylistKind.XTREAM
+                    }
+                } else {
+                    playlistRepository.find(id)?.kind ?: PlaylistKind.XTREAM
+                }
             }
 
             val deletePlaylist: () -> Unit = {
                 scope.launch {
-                    lastPlaylistStore.clear()
-                    playlistRepository.remove(id)
+                    if (isMerged) {
+                        lastPlaylistStore.clear()
+                        playlistModeStore.setMultiViewMode(MultiViewMode.Manual)
+                        navController.navigate(Routes.MULTI_SETUP) {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                        }
+                        currentPlaylists.forEach { playlistRepository.remove(it.id) }
+                    } else {
+                        val remaining = currentPlaylists.filter { it.id != id }
+                        playlistRepository.remove(id)
+                        if (setupMode == PlaylistSetupMode.Multi && remaining.isNotEmpty()) {
+                            openPlaylist(remaining.first().id)
+                        } else {
+                            backToPlaylists()
+                        }
+                    }
+                }
+            }
+
+            val onDashboardBack: () -> Unit = {
+                if (setupMode == PlaylistSetupMode.Multi) {
+                    activity?.finish()
+                } else {
                     backToPlaylists()
                 }
+            }
+            val onSelectPlaylist: (String) -> Unit = { targetId ->
+                playlistModeStore.setMultiViewMode(MultiViewMode.Manual)
+                openPlaylist(targetId)
+            }
+            val onSelectMerged: () -> Unit = {
+                playlistModeStore.setMultiViewMode(MultiViewMode.Merged)
+                openPlaylist(PlaylistModeStore.MERGED_PLAYLIST_ID)
+            }
+            val onManagePlaylists: () -> Unit = {
+                navController.navigate(Routes.MULTI_SETUP)
+            }
+            val onUpgradeToMulti: () -> Unit = {
+                playlistModeStore.setSetupMode(PlaylistSetupMode.Multi)
+                navController.navigate(Routes.MULTI_SETUP)
             }
 
             when (resolvedKind) {
                 PlaylistKind.M3U -> {
                     M3uDashboardScreen(
                         playlistId = id,
-                        onBack = ::backToPlaylists,
-                        onPlayChannel = { channelId, _, _ ->
-                            navController.navigate(Routes.playerM3u(id, channelId))
+                        onBack = onDashboardBack,
+                        onPlayChannel = { channelPlaylistId, channelId, _, _ ->
+                            navController.navigate(Routes.playerM3u(channelPlaylistId, channelId))
                         },
+                        onSelectPlaylist = onSelectPlaylist,
+                        onSelectMerged = onSelectMerged,
+                        onManagePlaylists = onManagePlaylists,
                     )
                 }
                 else -> {
                     PlaylistDashboardScreen(
                         playlistId = id,
-                        onBack = ::backToPlaylists,
-                        onOpenMovie = { streamId ->
-                            navController.navigate(Routes.movie(id, streamId))
+                        onBack = onDashboardBack,
+                        onOpenMovie = { pid, streamId ->
+                            navController.navigate(Routes.movie(pid, streamId))
                         },
-                        onOpenSeries = { seriesId ->
-                            navController.navigate(Routes.series(id, seriesId))
+                        onOpenSeries = { pid, seriesId ->
+                            navController.navigate(Routes.series(pid, seriesId))
                         },
                         onOpenLiveCategory = { catId ->
                             navController.navigate(Routes.liveCategory(id, catId))
@@ -282,8 +445,11 @@ fun AppNavigation() {
                         onOpenFavorites = { type ->
                             navController.navigate(Routes.favorites(id, type))
                         },
-                        onPlayLive = { streamId ->
-                            navController.navigate(Routes.playerLive(id, streamId))
+                        onPlayLive = { pid, streamId ->
+                            navController.navigate(Routes.playerLive(pid, streamId))
+                        },
+                        onPlayM3uChannel = { pid, channelId ->
+                            navController.navigate(Routes.playerM3u(pid, channelId))
                         },
                         onOpenDownloads = {
                             navController.navigate(Routes.downloads(id))
@@ -291,12 +457,16 @@ fun AppNavigation() {
                         onOpenHistory = {
                             navController.navigate(Routes.history(id))
                         },
-                        onResumeEpisode = { eid ->
-                            navController.navigate(Routes.playerSeries(id, eid))
+                        onResumeEpisode = { pid, eid ->
+                            navController.navigate(Routes.playerSeries(pid, eid))
                         },
                         onSwitchPlaylist = ::backToPlaylists,
                         onEditPlaylist = { navController.navigate(Routes.addXtream(id)) },
                         onSignOut = deletePlaylist,
+                        onSelectPlaylist = onSelectPlaylist,
+                        onSelectMerged = onSelectMerged,
+                        onManagePlaylists = onManagePlaylists,
+                        onUpgradeToMulti = onUpgradeToMulti,
                         appVersion = dev.android.anotheriptvplayer.BuildConfig.VERSION_NAME,
                     )
                 }
@@ -452,12 +622,18 @@ fun AppNavigation() {
                 ?: return@composable
             val categoryId = backStackEntry.arguments?.getString(ARG_CATEGORY_ID)
                 ?: return@composable
+            val mergedM3u by contentStore.mergedM3uChannels.collectAsState()
             LiveCategoryDetailScreen(
                 playlistId = playlistId,
                 categoryId = categoryId,
                 onBack = { navController.popBackStack() },
-                onPlayChannel = { streamId ->
-                    navController.navigate(Routes.playerLive(playlistId, streamId))
+                onPlayChannel = { pid, streamId ->
+                    val m3u = mergedM3u[streamId]
+                    if (m3u != null) {
+                        navController.navigate(Routes.playerM3u(m3u.playlistId, m3u.id))
+                    } else {
+                        navController.navigate(Routes.playerLive(pid, streamId))
+                    }
                 },
             )
         }
@@ -477,8 +653,8 @@ fun AppNavigation() {
                 playlistId = playlistId,
                 categoryId = categoryId,
                 onBack = { navController.popBackStack() },
-                onOpenMovie = { streamId ->
-                    navController.navigate(Routes.movie(playlistId, streamId))
+                onOpenMovie = { pid, streamId ->
+                    navController.navigate(Routes.movie(pid, streamId))
                 },
             )
         }
@@ -498,8 +674,8 @@ fun AppNavigation() {
                 playlistId = playlistId,
                 categoryId = categoryId,
                 onBack = { navController.popBackStack() },
-                onOpenSeries = { seriesId ->
-                    navController.navigate(Routes.series(playlistId, seriesId))
+                onOpenSeries = { pid, seriesId ->
+                    navController.navigate(Routes.series(pid, seriesId))
                 },
             )
         }
@@ -518,14 +694,14 @@ fun AppNavigation() {
                 playlistId = playlistId,
                 initialType = type,
                 onBack = { navController.popBackStack() },
-                onOpenMovie = { streamId ->
-                    navController.navigate(Routes.movie(playlistId, streamId))
+                onOpenMovie = { pid, streamId ->
+                    navController.navigate(Routes.movie(pid, streamId))
                 },
-                onOpenSeries = { seriesId ->
-                    navController.navigate(Routes.series(playlistId, seriesId))
+                onOpenSeries = { pid, seriesId ->
+                    navController.navigate(Routes.series(pid, seriesId))
                 },
-                onPlayLive = { streamId ->
-                    navController.navigate(Routes.playerLive(playlistId, streamId))
+                onPlayLive = { pid, streamId ->
+                    navController.navigate(Routes.playerLive(pid, streamId))
                 },
             )
         }
@@ -539,9 +715,9 @@ fun AppNavigation() {
             WatchHistoryScreen(
                 playlistId = id,
                 onBack = { navController.popBackStack() },
-                onResumeMovie = { sid -> navController.navigate(Routes.movie(id, sid)) },
-                onResumeSeries = { eid -> navController.navigate(Routes.playerSeries(id, eid)) },
-                onPlayLive = { sid -> navController.navigate(Routes.playerLive(id, sid)) },
+                onResumeMovie = { pid, sid -> navController.navigate(Routes.movie(pid, sid)) },
+                onResumeSeries = { pid, eid -> navController.navigate(Routes.playerSeries(pid, eid)) },
+                onPlayLive = { pid, sid -> navController.navigate(Routes.playerLive(pid, sid)) },
             )
         }
 

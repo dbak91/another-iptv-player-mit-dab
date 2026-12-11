@@ -34,7 +34,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.android.anotheriptvplayer.data.PlaylistModeStore
+import dev.android.anotheriptvplayer.ui.LocalPlaylistRepository
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,9 +73,15 @@ fun DownloadsScreen(
     val context = LocalContext.current
     val app = context.applicationContext as AnotherIptvPlayerApp
     val manager = app.downloadManager
+    val playlistRepository = LocalPlaylistRepository.current
+    val allPlaylists by playlistRepository.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    val targetIds = remember(playlistId, allPlaylists) {
+        if (playlistId == PlaylistModeStore.MERGED_PLAYLIST_ID) allPlaylists.map { it.id }
+        else listOf(playlistId)
+    }
     val scope = rememberCoroutineScope()
 
-    val rows by manager.observeAll(playlistId).collectAsState(initial = emptyList())
+    val rows by manager.observeAll(targetIds).collectAsState(initial = emptyList())
 
     Scaffold(
         topBar = {

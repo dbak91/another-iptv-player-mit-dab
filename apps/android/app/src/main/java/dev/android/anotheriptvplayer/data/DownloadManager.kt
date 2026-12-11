@@ -48,6 +48,10 @@ class DownloadManager(
     fun observeAll(playlistId: String): Flow<List<DownloadedItemEntity>> =
         database.downloadedItemDao().observeByPlaylist(playlistId)
 
+    fun observeAll(playlistIds: List<String>): Flow<List<DownloadedItemEntity>> =
+        if (playlistIds.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
+        else database.downloadedItemDao().observeByPlaylists(playlistIds)
+
     suspend fun enqueue(
         id: String,
         playlistId: String,

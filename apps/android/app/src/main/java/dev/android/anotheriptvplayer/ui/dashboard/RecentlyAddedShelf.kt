@@ -47,17 +47,23 @@ import dev.android.anotheriptvplayer.data.local.VodStreamWithCategory
  */
 @Composable
 fun RecentlyAddedShelf(
-    playlistId: String,
-    onOpenMovie: (Int) -> Unit,
+    playlistIds: List<String>,
+    onOpenMovie: (playlistId: String, streamId: Int) -> Unit,
     modifier: Modifier = Modifier,
     limit: Int = 30,
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as AnotherIptvPlayerApp
-    var rows by remember(playlistId) { mutableStateOf<List<VodStreamWithCategory>>(emptyList()) }
-    LaunchedEffect(playlistId) {
+    var rows by remember(playlistIds) { mutableStateOf<List<VodStreamWithCategory>>(emptyList()) }
+    LaunchedEffect(playlistIds) {
+        if (playlistIds.isEmpty()) {
+            rows = emptyList()
+            return@LaunchedEffect
+        }
         rows = runCatching {
-            app.appDatabaseForDownloads.vodStreamDao().recentlyAdded(playlistId, limit)
+            val dao = app.appDatabaseForDownloads.vodStreamDao()
+            if (playlistIds.size == 1) dao.recentlyAdded(playlistIds.first(), limit)
+            else dao.recentlyAddedForPlaylists(playlistIds, limit)
         }.getOrDefault(emptyList())
     }
     if (rows.isEmpty()) return
@@ -73,7 +79,7 @@ fun RecentlyAddedShelf(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(rows, key = { it.id }) { row ->
-                RecentlyAddedCard(row = row, onClick = { onOpenMovie(row.stream.streamId) })
+                RecentlyAddedCard(row = row, onClick = { onOpenMovie(row.stream.playlistId, row.stream.streamId) })
             }
         }
     }

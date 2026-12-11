@@ -95,6 +95,52 @@ class M3uContentStore(private val database: AppDatabase) {
         }
     }
 
+    suspend fun loadMergedPlaylistsSuspending(
+        playlists: List<Playlist>,
+        mergeStrategy: CategoryMergeStrategy = CategoryMergeStrategy.Fuzzy,
+    ) {
+        if (playlists.isEmpty()) return
+        val key = "${PlaylistModeStore.MERGED_PLAYLIST_ID}:${mergeStrategy.name}:${playlists.joinToString(",") { it.id }}"
+        val token = UUID.randomUUID()
+        loadToken = token
+
+        _loadError.value = null
+        if (_activePlaylistId.value != key) {
+            _channels.value = emptyList()
+            _channelsByGroup.value = emptyMap()
+            _groupNames.value = emptyList()
+            _activePlaylistId.value = key
+        }
+        _isLoading.value = true
+
+        try {
+            val lists = playlists.map { pl ->
+                val rows = database.m3uChannelDao().getByPlaylist(pl.id)
+                if (filterAdultContent || pl.filterAdultContent) {
+                    rows.filterNot {
+                        AdultContentFilter.isAdultCategoryName(it.groupTitle.orEmpty()) ||
+                            AdultContentFilter.isAdultCategoryName(it.name)
+                    }
+                } else rows
+            }
+            if (loadToken != token) return
+            val (all, grouped) = CatalogMerger.mergeM3uChannels(
+                channelLists = lists,
+                ungroupedLabel = ungroupedLabel,
+                strategy = mergeStrategy,
+            )
+            _channels.value = all
+            _channelsByGroup.value = grouped
+            _groupNames.value = grouped.keys.toList()
+        } catch (t: Throwable) {
+            if (loadToken != token) return
+            Log.w(TAG, "Merged M3U load failed", t)
+            _loadError.value = t.message ?: t.javaClass.simpleName
+        } finally {
+            if (loadToken == token) _isLoading.value = false
+        }
+    }
+
     fun search(query: String): List<M3uChannelEntity> {
         if (query.isBlank()) return _channels.value
         return _channels.value.filter { CatalogTextSearch.matches(query, it.name) }

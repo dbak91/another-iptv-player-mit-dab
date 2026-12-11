@@ -34,7 +34,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.android.anotheriptvplayer.data.PlaylistModeStore
+import dev.android.anotheriptvplayer.ui.LocalPlaylistRepository
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,15 +67,24 @@ import kotlinx.coroutines.launch
 fun WatchHistoryScreen(
     playlistId: String,
     onBack: () -> Unit,
-    onResumeMovie: (streamId: Int) -> Unit,
-    onResumeSeries: (episodeId: String) -> Unit,
-    onPlayLive: (streamId: Int) -> Unit,
+    onResumeMovie: (playlistId: String, streamId: Int) -> Unit,
+    onResumeSeries: (playlistId: String, episodeId: String) -> Unit,
+    onPlayLive: (playlistId: String, streamId: Int) -> Unit,
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as AnotherIptvPlayerApp
     val dao = app.appDatabaseForDownloads.watchHistoryDao()
+    val playlistRepository = LocalPlaylistRepository.current
+    val allPlaylists by playlistRepository.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    val targetIds = remember(playlistId, allPlaylists) {
+        if (playlistId == PlaylistModeStore.MERGED_PLAYLIST_ID) allPlaylists.map { it.id }
+        else listOf(playlistId)
+    }
     val scope = rememberCoroutineScope()
-    val rows by dao.observeRecent(playlistId, limit = 200).collectAsState(initial = emptyList())
+    val rows by (if (targetIds.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
+    else if (targetIds.size == 1) dao.observeRecent(targetIds.first(), limit = 200)
+    else dao.observeRecentForPlaylists(targetIds, limit = 200))
+        .collectAsState(initial = emptyList())
 
     Scaffold(
         topBar = {
@@ -107,9 +120,9 @@ fun WatchHistoryScreen(
                     row = row,
                     onClick = {
                         when (row.type) {
-                            "vod" -> row.streamId.toIntOrNull()?.let(onResumeMovie)
-                            "series" -> onResumeSeries(row.streamId)
-                            "live" -> row.streamId.toIntOrNull()?.let(onPlayLive)
+                            "vod" -> row.streamId.toIntOrNull()?.let { onResumeMovie(row.playlistId, it) }
+                            "series" -> onResumeSeries(row.playlistId, row.streamId)
+                            "live" -> row.streamId.toIntOrNull()?.let { onPlayLive(row.playlistId, it) }
                         }
                     },
                     onDelete = { scope.launch { dao.deleteById(row.id) } },

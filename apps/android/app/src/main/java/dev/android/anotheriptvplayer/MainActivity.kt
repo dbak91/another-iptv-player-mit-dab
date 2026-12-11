@@ -29,6 +29,7 @@ import dev.android.anotheriptvplayer.ui.LocalHiddenCategoryStore
 import dev.android.anotheriptvplayer.ui.LocalLastPlaylistStore
 import dev.android.anotheriptvplayer.ui.LocalPlayerPreferences
 import dev.android.anotheriptvplayer.ui.LocalPlaylistContentStore
+import dev.android.anotheriptvplayer.ui.LocalPlaylistModeStore
 import dev.android.anotheriptvplayer.ui.LocalPlaylistRepository
 import dev.android.anotheriptvplayer.ui.LocalSeriesRepository
 import dev.android.anotheriptvplayer.ui.LocalVodRepository
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(
                     LocalDeviceMode provides (deviceMode ?: DeviceMode.Mobile),
                     LocalDeviceModeStore provides app.deviceModeStore,
+                    LocalPlaylistModeStore provides app.playlistModeStore,
                     LocalPlaylistRepository provides app.playlistRepository,
                     LocalPlaylistContentStore provides app.playlistContentStore,
                     LocalVodRepository provides app.vodRepository,

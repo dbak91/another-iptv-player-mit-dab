@@ -54,6 +54,20 @@ interface VodStreamDao {
     )
     suspend fun recentlyAdded(playlistId: String, limit: Int = 30): List<VodStreamWithCategory>
 
+    @Query(
+        """
+        SELECT vodStream.*, category.name AS categoryName
+        FROM vodStream
+        LEFT JOIN category ON vodStream.categoryId = category.id
+                          AND vodStream.playlistId = category.playlistId
+                          AND category.type = 'vod'
+        WHERE vodStream.playlistId IN (:playlistIds) AND vodStream.added IS NOT NULL AND vodStream.added != ''
+        ORDER BY CAST(vodStream.added AS INTEGER) DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun recentlyAddedForPlaylists(playlistIds: List<String>, limit: Int = 30): List<VodStreamWithCategory>
+
     /** Single-row update — Room generates UPDATE by composite PK. */
     @Update
     suspend fun update(row: VodStreamEntity)

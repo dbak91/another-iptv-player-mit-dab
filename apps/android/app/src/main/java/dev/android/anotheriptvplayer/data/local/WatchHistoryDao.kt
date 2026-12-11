@@ -43,6 +43,16 @@ interface WatchHistoryDao {
     @Query(
         """
         SELECT * FROM watchHistory
+        WHERE playlistId IN (:playlistIds)
+        ORDER BY lastWatchedAt DESC
+        LIMIT :limit
+        """
+    )
+    fun observeRecentForPlaylists(playlistIds: List<String>, limit: Int = 20): Flow<List<WatchHistoryEntity>>
+
+    @Query(
+        """
+        SELECT * FROM watchHistory
         WHERE playlistId = :playlistId AND type = :type
         ORDER BY lastWatchedAt DESC
         LIMIT :limit

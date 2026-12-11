@@ -42,6 +42,7 @@ import dev.android.anotheriptvplayer.data.CatalogTextSearch
 import dev.android.anotheriptvplayer.data.applyOrder
 import dev.android.anotheriptvplayer.data.local.CategoryEntity
 import dev.android.anotheriptvplayer.data.local.LiveStreamWithCategory
+import dev.android.anotheriptvplayer.data.local.M3uChannelEntity
 import dev.android.anotheriptvplayer.ui.components.rememberAsyncFiltered
 import dev.android.anotheriptvplayer.ui.theme.SmartersAccent
 import dev.android.anotheriptvplayer.ui.theme.SmartersAccentSoft
@@ -62,9 +63,11 @@ fun LiveListBody(
     allCategories: List<CategoryEntity>,
     byCategoryId: Map<String, List<LiveStreamWithCategory>>,
     streamsLoading: Boolean,
-    onPlayChannel: (Int) -> Unit,
+    onPlayChannel: (playlistId: String, streamId: Int) -> Unit,
     modifier: Modifier = Modifier,
     query: String = "",
+    playlistNamesById: Map<String, String> = emptyMap(),
+    mergedM3uChannels: Map<Int, M3uChannelEntity> = emptyMap(),
 ) {
     val context = LocalContext.current
     val orderStore = remember { (context.applicationContext as AnotherIptvPlayerApp).categoryOrderStore }
@@ -77,7 +80,7 @@ fun LiveListBody(
     var savedCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedId = savedCategoryId?.takeIf { id -> categories.any { it.id == id } }
         ?: categories.firstOrNull()?.id
-    var selectedChannelId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var selectedChannelKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     val searching = query.isNotBlank()
     val searchResults = rememberAsyncFiltered(query, categories, byCategoryId) {
@@ -88,7 +91,7 @@ fun LiveListBody(
             categories
                 .flatMap { byCategoryId[it.id].orEmpty() }
                 .filter { CatalogTextSearch.matchesCompiled(tokens, it.stream.name) }
-                .distinctBy { it.stream.streamId }
+                .distinctBy { it.id }
         }
     }
     val channels = if (searching) {
@@ -96,11 +99,12 @@ fun LiveListBody(
     } else {
         byCategoryId[selectedId].orEmpty()
     }
-    val selectedChannel = remember(byCategoryId, selectedChannelId) {
-        selectedChannelId?.let { id ->
-            byCategoryId.values.asSequence().flatten().firstOrNull { it.stream.streamId == id }?.stream
+    val selectedChannel = remember(byCategoryId, selectedChannelKey) {
+        selectedChannelKey?.let { key ->
+            byCategoryId.values.asSequence().flatten().firstOrNull { it.id == key }?.stream
         }
     }
+    val showSourceBadge = playlistNamesById.size > 1
 
     Row(modifier = modifier.fillMaxSize()) {
         if (!searching) {
@@ -179,12 +183,12 @@ fun LiveListBody(
                     .fillMaxHeight(),
             ) {
                 itemsIndexed(channels, key = { _, row -> row.id }) { index, row ->
-                    val isSelected = row.stream.streamId == selectedChannelId
+                    val isSelected = row.id == selectedChannelKey
                     ListRow(
                         selected = isSelected,
                         onClick = {
-                            if (isSelected) onPlayChannel(row.stream.streamId)
-                            else selectedChannelId = row.stream.streamId
+                            if (isSelected) onPlayChannel(row.stream.playlistId, row.stream.streamId)
+                            else selectedChannelKey = row.id
                         },
                     ) {
                         if (!searching) {
@@ -212,6 +216,18 @@ fun LiveListBody(
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.weight(1f),
                         )
+                        if (showSourceBadge) {
+                            playlistNamesById[row.stream.playlistId]?.let { sourceName ->
+                                Text(
+                                    text = sourceName,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = SmartersAccentSoft.copy(alpha = 0.85f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
+                        }
                         if (searching) {
                             Text(
                                 text = row.categoryName,
@@ -230,6 +246,7 @@ fun LiveListBody(
         LivePreviewPane(
             playlistId = playlistId,
             channel = selectedChannel,
+            directStreamUrl = selectedChannel?.streamId?.let { mergedM3uChannels[it]?.url },
             onOpenFullscreen = onPlayChannel,
             modifier = Modifier.weight(if (searching) 0.45f else 0.42f),
         )

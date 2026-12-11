@@ -49,17 +49,18 @@ import dev.android.anotheriptvplayer.data.local.WatchHistoryEntity
  */
 @Composable
 fun ContinueWatchingShelf(
-    playlistId: String,
-    onResumeMovie: (streamId: Int) -> Unit,
-    onResumeSeries: (episodeId: String) -> Unit,
-    onPlayLive: (streamId: Int) -> Unit,
+    playlistIds: List<String>,
+    onResumeMovie: (playlistId: String, streamId: Int) -> Unit,
+    onResumeSeries: (playlistId: String, episodeId: String) -> Unit,
+    onPlayLive: (playlistId: String, streamId: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as AnotherIptvPlayerApp
-    val rows by app.appDatabaseForDownloads
-        .watchHistoryDao()
-        .observeRecent(playlistId, limit = 20)
+    val dao = app.appDatabaseForDownloads.watchHistoryDao()
+    val rows by (if (playlistIds.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
+    else if (playlistIds.size == 1) dao.observeRecent(playlistIds.first(), limit = 20)
+    else dao.observeRecentForPlaylists(playlistIds, limit = 20))
         .collectAsState(initial = emptyList())
 
     if (rows.isEmpty()) return
@@ -77,9 +78,9 @@ fun ContinueWatchingShelf(
             items(rows, key = { it.id }) { row ->
                 ContinueWatchingCard(row = row, onClick = {
                     when (row.type) {
-                        "vod" -> row.streamId.toIntOrNull()?.let(onResumeMovie)
-                        "series" -> onResumeSeries(row.streamId)
-                        "live" -> row.streamId.toIntOrNull()?.let(onPlayLive)
+                        "vod" -> row.streamId.toIntOrNull()?.let { onResumeMovie(row.playlistId, it) }
+                        "series" -> onResumeSeries(row.playlistId, row.streamId)
+                        "live" -> row.streamId.toIntOrNull()?.let { onPlayLive(row.playlistId, it) }
                     }
                 })
             }

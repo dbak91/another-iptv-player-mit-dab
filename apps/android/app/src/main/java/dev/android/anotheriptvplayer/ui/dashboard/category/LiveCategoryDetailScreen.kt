@@ -41,7 +41,7 @@ fun LiveCategoryDetailScreen(
     playlistId: String,
     categoryId: String,
     onBack: () -> Unit,
-    onPlayChannel: (streamId: Int) -> Unit,
+    onPlayChannel: (playlistId: String, streamId: Int) -> Unit,
 ) {
     val contentStore = LocalPlaylistContentStore.current
 
@@ -96,7 +96,7 @@ fun LiveCategoryDetailScreen(
                 LiveStreamCard(
                     name = row.stream.name,
                     iconUrl = row.stream.streamIcon,
-                    onClick = { onPlayChannel(row.stream.streamId) },
+                    onClick = { onPlayChannel(row.stream.playlistId, row.stream.streamId) },
                 )
             }
         }

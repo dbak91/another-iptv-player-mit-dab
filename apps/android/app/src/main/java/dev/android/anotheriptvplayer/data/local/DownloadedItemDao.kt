@@ -32,6 +32,15 @@ interface DownloadedItemDao {
     )
     fun observeByPlaylist(playlistId: String): Flow<List<DownloadedItemEntity>>
 
+    @Query(
+        """
+        SELECT * FROM downloadedItem
+        WHERE playlistId IN (:playlistIds)
+        ORDER BY createdAt DESC
+        """
+    )
+    fun observeByPlaylists(playlistIds: List<String>): Flow<List<DownloadedItemEntity>>
+
     @Query("SELECT * FROM downloadedItem WHERE status = 'queued' ORDER BY createdAt")
     suspend fun queuedItems(): List<DownloadedItemEntity>
 

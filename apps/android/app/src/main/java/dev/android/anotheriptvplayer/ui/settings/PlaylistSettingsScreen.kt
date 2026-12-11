@@ -64,12 +64,18 @@ import androidx.compose.ui.unit.dp
 import dev.android.anotheriptvplayer.AnotherIptvPlayerApp
 import dev.android.anotheriptvplayer.R
 import dev.android.anotheriptvplayer.data.BackgroundMode
+import dev.android.anotheriptvplayer.data.CategoryMergeStrategy
 import dev.android.anotheriptvplayer.data.DefaultXtreamConfig
+import dev.android.anotheriptvplayer.data.MultiViewMode
 import dev.android.anotheriptvplayer.data.PlaylistContentStore
+import dev.android.anotheriptvplayer.data.PlaylistModeStore
+import dev.android.anotheriptvplayer.data.PlaylistSetupMode
 import dev.android.anotheriptvplayer.model.Playlist
+import dev.android.anotheriptvplayer.model.PlaylistKind
 import dev.android.anotheriptvplayer.networking.XtreamApiClient
 import dev.android.anotheriptvplayer.networking.XtreamAuthResponse
 import dev.android.anotheriptvplayer.ui.LocalPlaylistContentStore
+import dev.android.anotheriptvplayer.ui.LocalPlaylistModeStore
 import dev.android.anotheriptvplayer.ui.LocalPlaylistRepository
 import dev.android.anotheriptvplayer.ui.components.tvFocusBorder
 import kotlinx.coroutines.launch
@@ -104,21 +110,30 @@ fun PlaylistSettingsBody(
     onSwitchPlaylist: () -> Unit = {},
     onEditPlaylist: () -> Unit = {},
     onSignOut: () -> Unit = {},
+    onManagePlaylists: () -> Unit = {},
+    onSwitchToMerged: () -> Unit = {},
+    onSwitchToManual: (String) -> Unit = {},
+    onUpgradeToMulti: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val playlistRepository = LocalPlaylistRepository.current
     val contentStore = LocalPlaylistContentStore.current
+    val playlistModeStore = LocalPlaylistModeStore.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    val isMerged = playlistId == PlaylistModeStore.MERGED_PLAYLIST_ID
     val allPlaylists by playlistRepository.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    val setupMode by playlistModeStore.setupMode.collectAsState()
+    val mergeStrategy by playlistModeStore.categoryMergeStrategy.collectAsState()
+
     var playlist by remember(playlistId) { mutableStateOf<Playlist?>(null) }
     LaunchedEffect(playlistId, allPlaylists) {
-        playlist = allPlaylists.firstOrNull { it.id == playlistId } ?: playlistRepository.find(playlistId)
+        playlist = if (isMerged) null else (allPlaylists.firstOrNull { it.id == playlistId } ?: playlistRepository.find(playlistId))
     }
 
     var authResponse by remember(playlistId) { mutableStateOf<XtreamAuthResponse?>(null) }
-    var isLoadingAuth by remember(playlistId) { mutableStateOf(true) }
+    var isLoadingAuth by remember(playlistId) { mutableStateOf(!isMerged) }
     var authError by remember(playlistId) { mutableStateOf<String?>(null) }
 
     var stats by remember(playlistId) { mutableStateOf<PlaylistContentStore.CatalogStats?>(null) }
@@ -158,10 +173,18 @@ fun PlaylistSettingsBody(
     }
 
     suspend fun reloadStats() {
-        stats = contentStore.fetchStats(playlistId)
+        stats = if (isMerged) {
+            contentStore.fetchStats(allPlaylists.map { it.id })
+        } else {
+            contentStore.fetchStats(playlistId)
+        }
     }
 
     suspend fun reloadAuth() {
+        if (isMerged) {
+            isLoadingAuth = false
+            return
+        }
         val pl = playlist ?: return
         isLoadingAuth = true
         authError = null
@@ -172,20 +195,24 @@ fun PlaylistSettingsBody(
     }
 
     // Initial load: stats + auth.
-    LaunchedEffect(playlistId, playlist?.id) {
-        if (playlist == null) return@LaunchedEffect
-        reloadStats()
-        reloadAuth()
+    LaunchedEffect(playlistId, playlist?.id, allPlaylists.size) {
+        if (isMerged) {
+            if (allPlaylists.isNotEmpty()) reloadStats()
+            isLoadingAuth = false
+        } else {
+            if (playlist == null) return@LaunchedEffect
+            reloadStats()
+            reloadAuth()
+        }
     }
 
-    if (playlist == null) {
+    if (!isMerged && playlist == null) {
         Box(
             modifier = modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) { CircularProgressIndicator() }
         return
     }
-    val pl = playlist!!
 
     Column(
         modifier = modifier
@@ -374,10 +401,110 @@ fun PlaylistSettingsBody(
                 )
             }
 
+            // Playlists & Multi-Playlist Mode.
+            SettingsCard(title = stringResource(R.string.settings_card_playlists)) {
+                if (setupMode == PlaylistSetupMode.Multi || allPlaylists.size > 1) {
+                    ListItem(
+                        headlineContent = {
+                            Text(
+                                stringResource(
+                                    R.string.settings_playlists_manage,
+                                    allPlaylists.size,
+                                    PlaylistModeStore.MAX_MULTI_PLAYLISTS,
+                                ),
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                allPlaylists.joinToString(" • ") { it.name }.ifBlank { "No playlists" },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        trailingContent = {
+                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
+                        },
+                        colors = clickableListItemColors(),
+                        modifier = Modifier.clickableEnabled(true) { onManagePlaylists() },
+                    )
+                    if (allPlaylists.size >= 2) {
+                        Divider()
+                        ListItem(
+                            headlineContent = {
+                                Text(
+                                    stringResource(
+                                        if (isMerged) R.string.settings_playlists_mode_merged
+                                        else R.string.settings_playlists_mode_manual,
+                                    ),
+                                )
+                            },
+                            colors = clickableListItemColors(),
+                            modifier = Modifier.clickableEnabled(true) {
+                                if (isMerged) {
+                                    playlistModeStore.setMultiViewMode(MultiViewMode.Manual)
+                                    allPlaylists.firstOrNull()?.let { onSwitchToManual(it.id) }
+                                } else {
+                                    playlistModeStore.setMultiViewMode(MultiViewMode.Merged)
+                                    onSwitchToMerged()
+                                }
+                            },
+                        )
+                        if (isMerged) {
+                            Divider()
+                            ListItem(
+                                headlineContent = {
+                                    Text(
+                                        stringResource(
+                                            if (mergeStrategy == CategoryMergeStrategy.Fuzzy) {
+                                                R.string.settings_merge_strategy_fuzzy
+                                            } else {
+                                                R.string.settings_merge_strategy_exact
+                                            },
+                                        ),
+                                    )
+                                },
+                                colors = clickableListItemColors(),
+                                modifier = Modifier.clickableEnabled(true) {
+                                    val next = if (mergeStrategy == CategoryMergeStrategy.Fuzzy) {
+                                        CategoryMergeStrategy.Exact
+                                    } else {
+                                        CategoryMergeStrategy.Fuzzy
+                                    }
+                                    playlistModeStore.setCategoryMergeStrategy(next)
+                                },
+                            )
+                        }
+                    }
+                } else {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.settings_playlists_upgrade_multi)) },
+                        supportingContent = {
+                            Text(
+                                stringResource(R.string.playlist_mode_multi_subtitle),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        trailingContent = {
+                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
+                        },
+                        colors = clickableListItemColors(),
+                        modifier = Modifier.clickableEnabled(true) { onUpgradeToMulti() },
+                    )
+                }
+            }
+
             // Sync section.
             SettingsCard {
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_re_download)) },
+                    headlineContent = {
+                        Text(
+                            stringResource(
+                                if (isMerged) R.string.settings_re_download_all
+                                else R.string.settings_re_download,
+                            ),
+                        )
+                    },
                     supportingContent = {
                         if (isSyncing && syncMessage != null) {
                             Text(
@@ -406,11 +533,28 @@ fun PlaylistSettingsBody(
                             isSyncing = true
                             syncError = null
                             try {
-                                contentStore.syncFromNetworkReplacingLocal(pl) { msg ->
-                                    syncMessage = msg
+                                if (isMerged) {
+                                    for (item in allPlaylists) {
+                                        if (item.kind == PlaylistKind.XTREAM) {
+                                            contentStore.syncFromNetworkReplacingLocal(item) { msg ->
+                                                syncMessage = "${item.name}: $msg"
+                                            }
+                                        }
+                                    }
+                                    reloadStats()
+                                    contentStore.loadMergedPlaylistsSuspending(
+                                        allPlaylists,
+                                        forceReload = true,
+                                        mergeStrategy = mergeStrategy,
+                                    )
+                                } else {
+                                    val pl = playlist!!
+                                    contentStore.syncFromNetworkReplacingLocal(pl) { msg ->
+                                        syncMessage = msg
+                                    }
+                                    reloadStats()
+                                    contentStore.reloadFromDatabaseIfActive(pl.id)
                                 }
-                                reloadStats()
-                                contentStore.reloadFromDatabaseIfActive(pl.id)
                             } catch (e: Throwable) {
                                 syncError = e.message
                             } finally {
@@ -423,70 +567,83 @@ fun PlaylistSettingsBody(
             }
 
             // Playlist info section.
-            SettingsCard(title = stringResource(R.string.settings_card_playlist_info)) {
-                if (!DefaultXtreamConfig.SERVER_LOCKED) {
-                    InfoRow(label = stringResource(R.string.settings_name), value = pl.name)
-                    Divider()
-                    InfoRow(label = stringResource(R.string.settings_server), value = pl.serverUrl)
-                    Divider()
+            if (isMerged) {
+                SettingsCard(title = stringResource(R.string.settings_card_playlist_info)) {
+                    allPlaylists.forEachIndexed { index, item ->
+                        if (index > 0) Divider()
+                        InfoRow(
+                            label = "${index + 1}. ${item.name}",
+                            value = if (item.kind == PlaylistKind.M3U) "M3U" else "XTREAM",
+                        )
+                    }
                 }
-                InfoRow(label = stringResource(R.string.settings_user), value = pl.username)
-                Divider()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_password),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = if (passwordRevealed) pl.password else "•".repeat(pl.password.length.coerceAtMost(20)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(end = 8.dp),
-                    )
-                    IconButton(
-                        onClick = { passwordRevealed = !passwordRevealed },
-                        modifier = Modifier.tvFocusBorder(CircleShape, width = 2.dp),
+            } else {
+                val pl = playlist!!
+                SettingsCard(title = stringResource(R.string.settings_card_playlist_info)) {
+                    if (!DefaultXtreamConfig.SERVER_LOCKED) {
+                        InfoRow(label = stringResource(R.string.settings_name), value = pl.name)
+                        Divider()
+                        InfoRow(label = stringResource(R.string.settings_server), value = pl.serverUrl)
+                        Divider()
+                    }
+                    InfoRow(label = stringResource(R.string.settings_user), value = pl.username)
+                    Divider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = if (passwordRevealed) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = if (passwordRevealed) stringResource(R.string.common_hide) else stringResource(R.string.common_show),
-                            tint = MaterialTheme.colorScheme.primary,
+                        Text(
+                            text = stringResource(R.string.settings_password),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
                         )
+                        Text(
+                            text = if (passwordRevealed) pl.password else "•".repeat(pl.password.length.coerceAtMost(20)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
+                        IconButton(
+                            onClick = { passwordRevealed = !passwordRevealed },
+                            modifier = Modifier.tvFocusBorder(CircleShape, width = 2.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (passwordRevealed) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (passwordRevealed) stringResource(R.string.common_hide) else stringResource(R.string.common_show),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 }
-            }
 
-            // Subscription section.
-            SettingsCard(title = stringResource(R.string.settings_card_subscription)) {
-                when {
-                    isLoadingAuth -> CenteredHint(stringResource(R.string.settings_loading_info))
-                    authError != null -> CenteredHint(
-                        text = authError ?: stringResource(R.string.settings_unknown_error),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    authResponse?.userInfo != null -> {
-                        val user = authResponse!!.userInfo!!
-                        InfoRow(label = stringResource(R.string.settings_subscription_status), value = remainingDaysText(LocalContext.current, user.expDate))
-                        Divider()
-                        InfoRow(
-                            label = stringResource(R.string.settings_active_connection),
-                            value = user.activeCons ?: "—",
+                // Subscription section.
+                SettingsCard(title = stringResource(R.string.settings_card_subscription)) {
+                    when {
+                        isLoadingAuth -> CenteredHint(stringResource(R.string.settings_loading_info))
+                        authError != null -> CenteredHint(
+                            text = authError ?: stringResource(R.string.settings_unknown_error),
+                            color = MaterialTheme.colorScheme.error,
                         )
-                        Divider()
-                        InfoRow(
-                            label = stringResource(R.string.settings_max_connection),
-                            value = user.maxConnections.takeUnless { it.isNullOrEmpty() } ?: stringResource(R.string.settings_unlimited),
-                        )
+                        authResponse?.userInfo != null -> {
+                            val user = authResponse!!.userInfo!!
+                            InfoRow(label = stringResource(R.string.settings_subscription_status), value = remainingDaysText(LocalContext.current, user.expDate))
+                            Divider()
+                            InfoRow(
+                                label = stringResource(R.string.settings_active_connection),
+                                value = user.activeCons ?: "—",
+                            )
+                            Divider()
+                            InfoRow(
+                                label = stringResource(R.string.settings_max_connection),
+                                value = user.maxConnections.takeUnless { it.isNullOrEmpty() } ?: stringResource(R.string.settings_unlimited),
+                            )
+                        }
+                        else -> CenteredHint(stringResource(R.string.settings_subscription_unknown))
                     }
-                    else -> CenteredHint(stringResource(R.string.settings_subscription_unknown))
                 }
             }
 
@@ -505,76 +662,81 @@ fun PlaylistSettingsBody(
             }
 
             // Server info (timezone + message), only when present.
-            val server = authResponse?.serverInfo
-            val rawMessage = authResponse?.userInfo?.message?.trim().orEmpty()
-            if (server?.timezone?.isNotBlank() == true || rawMessage.isNotEmpty()) {
-                SettingsCard(title = stringResource(R.string.settings_card_server)) {
-                    server?.timezone?.takeIf { it.isNotBlank() }?.let {
-                        InfoRow(label = "Zaman dilimi", value = it)
-                    }
-                    if (rawMessage.isNotEmpty()) {
-                        if (server?.timezone?.isNotBlank() == true) Divider()
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                text = "Mesaj",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            Text(
-                                text = rawMessage,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+            if (!isMerged) {
+                val server = authResponse?.serverInfo
+                val rawMessage = authResponse?.userInfo?.message?.trim().orEmpty()
+                if (server?.timezone?.isNotBlank() == true || rawMessage.isNotEmpty()) {
+                    SettingsCard(title = stringResource(R.string.settings_card_server)) {
+                        server?.timezone?.takeIf { it.isNotBlank() }?.let {
+                            InfoRow(label = "Zaman dilimi", value = it)
+                        }
+                        if (rawMessage.isNotEmpty()) {
+                            if (server?.timezone?.isNotBlank() == true) Divider()
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "Mesaj",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    text = rawMessage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
             }
 
             // Content management.
-            SettingsCard(title = stringResource(R.string.settings_card_content)) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_adult_filter)) },
-                    supportingContent = {
-                        Text(
-                            stringResource(R.string.settings_adult_filter_subtitle),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    trailingContent = {
-                        Switch(
-                            enabled = !isSyncing,
-                            checked = pl.filterAdultContent,
-                            onCheckedChange = { newValue ->
-                                scope.launch {
-                                    // Persist the flag first, then re-sync so
-                                    // categories/streams reflect the new filter.
-                                    val updated = pl.copy(filterAdultContent = newValue)
-                                    playlistRepository.update(updated)
-                                    playlist = updated
-                                    isSyncing = true
-                                    syncError = null
-                                    try {
-                                        contentStore.syncFromNetworkReplacingLocal(updated) { msg ->
-                                            syncMessage = msg
+            if (!isMerged) {
+                val pl = playlist!!
+                SettingsCard(title = stringResource(R.string.settings_card_content)) {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.settings_adult_filter)) },
+                        supportingContent = {
+                            Text(
+                                stringResource(R.string.settings_adult_filter_subtitle),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        trailingContent = {
+                            Switch(
+                                enabled = !isSyncing,
+                                checked = pl.filterAdultContent,
+                                onCheckedChange = { newValue ->
+                                    scope.launch {
+                                        // Persist the flag first, then re-sync so
+                                        // categories/streams reflect the new filter.
+                                        val updated = pl.copy(filterAdultContent = newValue)
+                                        playlistRepository.update(updated)
+                                        playlist = updated
+                                        isSyncing = true
+                                        syncError = null
+                                        try {
+                                            contentStore.syncFromNetworkReplacingLocal(updated) { msg ->
+                                                syncMessage = msg
+                                            }
+                                            reloadStats()
+                                            contentStore.reloadFromDatabaseIfActive(updated.id)
+                                        } catch (e: Throwable) {
+                                            syncError = e.message
+                                        } finally {
+                                            isSyncing = false
+                                            syncMessage = null
                                         }
-                                        reloadStats()
-                                        contentStore.reloadFromDatabaseIfActive(updated.id)
-                                    } catch (e: Throwable) {
-                                        syncError = e.message
-                                    } finally {
-                                        isSyncing = false
-                                        syncMessage = null
                                     }
-                                }
-                            },
-                        )
-                    },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-                )
+                                },
+                            )
+                        },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+                    )
+                }
             }
 
             // Player preferences — PiP, background playback, 2× long-press.
@@ -669,39 +831,44 @@ fun PlaylistSettingsBody(
 
             // Playlist management: switch, edit, or remove.
             SettingsCard(title = stringResource(R.string.screen_playlists)) {
-                ListItem(
-                    headlineContent = { Text("Switch playlist") },
-                    supportingContent = {
-                        Text(
-                            "Choose or add another Xtream or M3U playlist.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    trailingContent = {
-                        Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null)
-                    },
-                    colors = clickableListItemColors(),
-                    modifier = Modifier.clickableEnabled(true) { onSwitchPlaylist() },
-                )
-                Divider()
-                ListItem(
-                    headlineContent = { Text("Edit playlist") },
-                    supportingContent = {
-                        Text(
-                            "Update playlist name, server URL, or credentials.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    trailingContent = {
-                        Icon(Icons.Default.Edit, contentDescription = null)
-                    },
-                    colors = clickableListItemColors(),
-                    modifier = Modifier.clickableEnabled(true) { onEditPlaylist() },
-                )
-                Divider()
+                if (!isMerged) {
+                    ListItem(
+                        headlineContent = { Text("Switch playlist") },
+                        supportingContent = {
+                            Text(
+                                "Choose or add another Xtream or M3U playlist.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        trailingContent = {
+                            Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null)
+                        },
+                        colors = clickableListItemColors(),
+                        modifier = Modifier.clickableEnabled(true) { onSwitchPlaylist() },
+                    )
+                    Divider()
+                    ListItem(
+                        headlineContent = { Text("Edit playlist") },
+                        supportingContent = {
+                            Text(
+                                "Update playlist name, server URL, or credentials.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        trailingContent = {
+                            Icon(Icons.Default.Edit, contentDescription = null)
+                        },
+                        colors = clickableListItemColors(),
+                        modifier = Modifier.clickableEnabled(true) { onEditPlaylist() },
+                    )
+                    Divider()
+                }
                 ListItem(
                     headlineContent = {
-                        Text("Remove playlist", color = MaterialTheme.colorScheme.error)
+                        Text(
+                            if (isMerged) "Remove all playlists" else "Remove playlist",
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     },
                     trailingContent = {
                         Icon(
@@ -750,8 +917,13 @@ fun PlaylistSettingsBody(
     if (showSignOutConfirm) {
         AlertDialog(
             onDismissRequest = { showSignOutConfirm = false },
-            title = { Text("Remove playlist?") },
-            text = { Text("\"${pl.name}\" will be removed from this device.") },
+            title = { Text(if (isMerged) "Remove all playlists?" else "Remove playlist?") },
+            text = {
+                Text(
+                    if (isMerged) "All ${allPlaylists.size} playlists will be removed from this device."
+                    else "\"${playlist?.name ?: ""}\" will be removed from this device.",
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {

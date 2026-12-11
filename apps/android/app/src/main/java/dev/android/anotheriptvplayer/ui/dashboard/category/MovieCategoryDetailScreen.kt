@@ -39,7 +39,7 @@ fun MovieCategoryDetailScreen(
     playlistId: String,
     categoryId: String,
     onBack: () -> Unit,
-    onOpenMovie: (Int) -> Unit,
+    onOpenMovie: (playlistId: String, streamId: Int) -> Unit,
 ) {
     val contentStore = LocalPlaylistContentStore.current
     val categories by contentStore.vodCategories.collectAsStateWithLifecycle()
@@ -94,7 +94,7 @@ fun MovieCategoryDetailScreen(
                     name = row.stream.name,
                     coverUrl = row.stream.streamIcon,
                     kind = ImageKind.Movie,
-                    onClick = { onOpenMovie(row.stream.streamId) },
+                    onClick = { onOpenMovie(row.stream.playlistId, row.stream.streamId) },
                 )
             }
         }

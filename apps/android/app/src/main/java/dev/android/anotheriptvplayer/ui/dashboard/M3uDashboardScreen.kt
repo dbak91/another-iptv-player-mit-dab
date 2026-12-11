@@ -56,8 +56,13 @@ import coil.compose.AsyncImage
 import dev.android.anotheriptvplayer.AnotherIptvPlayerApp
 import dev.android.anotheriptvplayer.R
 import dev.android.anotheriptvplayer.data.CatalogTextSearch
+import dev.android.anotheriptvplayer.data.PlaylistModeStore
+import dev.android.anotheriptvplayer.data.PlaylistSetupMode
 import dev.android.anotheriptvplayer.data.local.M3uChannelEntity
+import dev.android.anotheriptvplayer.ui.LocalPlaylistModeStore
 import dev.android.anotheriptvplayer.ui.LocalPlaylistRepository
+import dev.android.anotheriptvplayer.ui.components.PlaylistSwitcherButton
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.android.anotheriptvplayer.ui.components.TvSafeSearchField
 import dev.android.anotheriptvplayer.ui.components.rememberAsyncFiltered
 import dev.android.anotheriptvplayer.ui.components.rememberSteppedSearchQuery
@@ -83,25 +88,39 @@ import kotlinx.coroutines.launch
 fun M3uDashboardScreen(
     playlistId: String,
     onBack: () -> Unit,
-    onPlayChannel: (channelId: String, url: String, title: String) -> Unit,
+    onPlayChannel: (playlistId: String, channelId: String, url: String, title: String) -> Unit,
+    onSelectPlaylist: (String) -> Unit = {},
+    onSelectMerged: () -> Unit = {},
+    onManagePlaylists: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as AnotherIptvPlayerApp
     val repository = LocalPlaylistRepository.current
+    val modeStore = LocalPlaylistModeStore.current
     val store = app.m3uContentStore
     val favorites = app.m3uFavoriteStore
     val scope = rememberCoroutineScope()
 
+    val isMerged = playlistId == PlaylistModeStore.MERGED_PLAYLIST_ID
+    val allPlaylists by repository.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    val setupMode by modeStore.setupMode.collectAsState()
+    val mergeStrategy by modeStore.categoryMergeStrategy.collectAsState()
+
     BackHandler { onBack() }
 
     val otherGroupLabel = stringResource(R.string.m3u_other_group)
-    LaunchedEffect(playlistId) {
-        val playlist = repository.find(playlistId) ?: return@LaunchedEffect
-        // Apply the localised "Other" group label before loading so the first
-        // grouping pass uses the right bucket name.
+    LaunchedEffect(playlistId, allPlaylists, mergeStrategy) {
         store.ungroupedLabel = otherGroupLabel
-        favorites.track(playlistId)
-        store.loadPlaylistSuspending(playlist)
+        if (isMerged) {
+            if (allPlaylists.isNotEmpty()) {
+                favorites.track(allPlaylists.map { it.id })
+                store.loadMergedPlaylistsSuspending(allPlaylists, mergeStrategy = mergeStrategy)
+            }
+        } else {
+            val playlist = repository.find(playlistId) ?: return@LaunchedEffect
+            favorites.track(playlistId)
+            store.loadPlaylistSuspending(playlist)
+        }
     }
 
     val isLoading by store.isLoading.collectAsState()
@@ -135,6 +154,18 @@ fun M3uDashboardScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.common_back),
+                        )
+                    }
+                },
+                actions = {
+                    if (setupMode == PlaylistSetupMode.Multi || allPlaylists.size > 1) {
+                        PlaylistSwitcherButton(
+                            playlists = allPlaylists,
+                            activePlaylistId = playlistId,
+                            isMerged = isMerged,
+                            onSelectPlaylist = onSelectPlaylist,
+                            onSelectMerged = onSelectMerged,
+                            onManagePlaylists = onManagePlaylists,
                         )
                     }
                 },
@@ -180,7 +211,7 @@ fun M3uDashboardScreen(
                             M3uChannelRow(
                                 channel = channel,
                                 isFavorite = channel.id in favoriteIds,
-                                onPlay = { onPlayChannel(channel.id, channel.url, channel.name) },
+                                onPlay = { onPlayChannel(channel.playlistId, channel.id, channel.url, channel.name) },
                                 onToggleFavorite = { scope.launch { favorites.toggle(channel) } },
                             )
                         }
@@ -209,7 +240,7 @@ fun M3uDashboardScreen(
                                     channel = channel,
                                     isFavorite = channel.id in favoriteIds,
                                     onPlay = {
-                                        onPlayChannel(channel.id, channel.url, channel.name)
+                                        onPlayChannel(channel.playlistId, channel.id, channel.url, channel.name)
                                     },
                                     onToggleFavorite = { scope.launch { favorites.toggle(channel) } },
                                 )

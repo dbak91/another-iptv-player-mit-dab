@@ -73,4 +73,49 @@ interface FavoriteDao {
         """
     )
     fun observeFavoriteSeries(playlistId: String): Flow<List<SeriesWithCategory>>
+
+    @Query(
+        """
+        SELECT liveStream.*, category.name AS categoryName
+        FROM favorite
+        JOIN liveStream ON favorite.streamId = liveStream.streamId
+                       AND favorite.playlistId = liveStream.playlistId
+        JOIN category ON liveStream.categoryId = category.id
+                     AND liveStream.playlistId = category.playlistId
+                     AND category.type = 'live'
+        WHERE favorite.playlistId IN (:playlistIds) AND favorite.type = 'live'
+        ORDER BY favorite.createdAt DESC
+        """
+    )
+    fun observeFavoriteLiveForPlaylists(playlistIds: List<String>): Flow<List<LiveStreamWithCategory>>
+
+    @Query(
+        """
+        SELECT vodStream.*, category.name AS categoryName
+        FROM favorite
+        JOIN vodStream ON favorite.streamId = vodStream.streamId
+                       AND favorite.playlistId = vodStream.playlistId
+        JOIN category ON vodStream.categoryId = category.id
+                     AND vodStream.playlistId = category.playlistId
+                     AND category.type = 'vod'
+        WHERE favorite.playlistId IN (:playlistIds) AND favorite.type = 'vod'
+        ORDER BY favorite.createdAt DESC
+        """
+    )
+    fun observeFavoriteVodForPlaylists(playlistIds: List<String>): Flow<List<VodStreamWithCategory>>
+
+    @Query(
+        """
+        SELECT series.*, category.name AS categoryName
+        FROM favorite
+        JOIN series ON favorite.streamId = series.seriesId
+                   AND favorite.playlistId = series.playlistId
+        JOIN category ON series.categoryId = category.id
+                     AND series.playlistId = category.playlistId
+                     AND category.type = 'series'
+        WHERE favorite.playlistId IN (:playlistIds) AND favorite.type = 'series'
+        ORDER BY favorite.createdAt DESC
+        """
+    )
+    fun observeFavoriteSeriesForPlaylists(playlistIds: List<String>): Flow<List<SeriesWithCategory>>
 }

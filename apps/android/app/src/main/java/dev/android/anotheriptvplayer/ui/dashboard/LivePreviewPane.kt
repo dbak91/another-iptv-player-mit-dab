@@ -48,6 +48,7 @@ import dev.android.anotheriptvplayer.data.PlaybackUrlBuilder
 import dev.android.anotheriptvplayer.data.XmltvEpgStore
 import dev.android.anotheriptvplayer.data.local.LiveStreamEntity
 import dev.android.anotheriptvplayer.model.Playlist
+import dev.android.anotheriptvplayer.model.PlaylistKind
 import dev.android.anotheriptvplayer.networking.XtreamApiClient
 import dev.android.anotheriptvplayer.networking.XtreamEpgListing
 import dev.android.anotheriptvplayer.player.MPVPlayer
@@ -79,12 +80,14 @@ private sealed interface EpgState {
 fun LivePreviewPane(
     playlistId: String,
     channel: LiveStreamEntity?,
-    onOpenFullscreen: (streamId: Int) -> Unit,
+    onOpenFullscreen: (playlistId: String, streamId: Int) -> Unit,
     modifier: Modifier = Modifier,
+    directStreamUrl: String? = null,
 ) {
     val repository = LocalPlaylistRepository.current
-    var playlist by remember(playlistId) { mutableStateOf<Playlist?>(null) }
-    LaunchedEffect(playlistId) { playlist = repository.find(playlistId) }
+    val effectivePlaylistId = channel?.playlistId ?: playlistId
+    var playlist by remember(effectivePlaylistId) { mutableStateOf<Playlist?>(null) }
+    LaunchedEffect(effectivePlaylistId) { playlist = repository.find(effectivePlaylistId) }
 
     val loadedPlaylist = playlist
     if (channel == null || loadedPlaylist == null) {
@@ -122,9 +125,10 @@ fun LivePreviewPane(
         }
     }
 
-    LaunchedEffect(channel.streamId, loadedPlaylist) {
+    LaunchedEffect(channel.streamId, loadedPlaylist, directStreamUrl) {
+        val url = directStreamUrl ?: PlaybackUrlBuilder(loadedPlaylist).liveUrl(channel.streamId, extension = "ts")
         player?.load(
-            url = PlaybackUrlBuilder(loadedPlaylist).liveUrl(channel.streamId, extension = "ts"),
+            url = url,
             play = true,
             liveLowLatency = true,
         )
@@ -139,7 +143,7 @@ fun LivePreviewPane(
     fun openFullscreen() {
         // Stop the preview first so two streams never overlap.
         player?.pause()
-        onOpenFullscreen(channel.streamId)
+        onOpenFullscreen(channel.playlistId, channel.streamId)
     }
 
     Column(
@@ -273,14 +277,18 @@ private suspend fun loadEpg(
     channel: LiveStreamEntity,
 ): EpgState {
     val now = System.currentTimeMillis()
-    val fromPanel = try {
-        XtreamApiClient(playlist).getShortEpg(channel.streamId).epgListings
-            .mapNotNull { it.toItem() }
-            .filter { it.endMs > now }
-            .sortedBy { it.startMs }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
+    val fromPanel = if (playlist.kind == PlaylistKind.XTREAM && channel.streamId > 0) {
+        try {
+            XtreamApiClient(playlist).getShortEpg(channel.streamId).epgListings
+                .mapNotNull { it.toItem() }
+                .filter { it.endMs > now }
+                .sortedBy { it.startMs }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+    } else {
         emptyList()
     }
     if (fromPanel.isNotEmpty()) return EpgState.Loaded(fromPanel)

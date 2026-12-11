@@ -22,6 +22,11 @@ interface M3uFavoriteDao {
     fun observeFavoriteIds(playlistId: String): Flow<List<String>>
 
     @Query(
+        "SELECT channelId FROM m3uFavorite WHERE playlistId IN (:playlistIds)"
+    )
+    fun observeFavoriteIdsForPlaylists(playlistIds: List<String>): Flow<List<String>>
+
+    @Query(
         """
         SELECT m3uChannel.* FROM m3uFavorite
         JOIN m3uChannel ON m3uChannel.id = m3uFavorite.channelId

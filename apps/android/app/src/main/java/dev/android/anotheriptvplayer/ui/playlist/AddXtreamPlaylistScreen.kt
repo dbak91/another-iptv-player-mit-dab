@@ -76,6 +76,7 @@ fun AddXtreamPlaylistScreen(
     onCancel: () -> Unit,
     onSaved: (String) -> Unit,
     editingPlaylistId: String? = null,
+    defaultName: String? = null,
 ) {
     val repository = LocalPlaylistRepository.current
     val contentStore = LocalPlaylistContentStore.current
@@ -86,9 +87,9 @@ fun AddXtreamPlaylistScreen(
         editing = editingPlaylistId?.let { repository.find(it) }
     }
 
-    // New playlists start from the hardcoded config; editing uses the saved row.
-    var name by remember(editing?.id) {
-        mutableStateOf(editing?.name ?: DefaultXtreamConfig.NAME)
+    // New playlists start from the hardcoded config (or optional defaultName); editing uses the saved row.
+    var name by remember(editing?.id, defaultName) {
+        mutableStateOf(editing?.name ?: (defaultName ?: DefaultXtreamConfig.NAME))
     }
     var serverUrl by remember(editing?.id) {
         mutableStateOf(editing?.serverUrl ?: DefaultXtreamConfig.SERVER_URL.ifBlank { "http://" })
