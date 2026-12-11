@@ -22,3 +22,7 @@
 apps/android/local.properties
 apps/android/keystore.properties
 apps/android/.kotlin/
+
+# Signed release binaries live only in releases/ for VirusTotal & GitHub Releases
+/releases/
+/dist/
