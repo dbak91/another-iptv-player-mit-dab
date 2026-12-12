@@ -132,9 +132,12 @@ fun AppNavigation() {
         if (id != PlaylistModeStore.MERGED_PLAYLIST_ID) {
             lastPlaylistStore.write(id)
         }
-        val popRoot = if (setupMode == PlaylistSetupMode.Multi) navController.graph.id else Routes.PLAYLISTS
         navController.navigate(Routes.dashboard(id)) {
-            popUpTo(popRoot) { inclusive = setupMode == PlaylistSetupMode.Multi }
+            if (setupMode == PlaylistSetupMode.Multi) {
+                popUpTo(navController.graph.id) { inclusive = true }
+            } else {
+                popUpTo(Routes.PLAYLISTS) { inclusive = false }
+            }
             launchSingleTop = true
         }
     }

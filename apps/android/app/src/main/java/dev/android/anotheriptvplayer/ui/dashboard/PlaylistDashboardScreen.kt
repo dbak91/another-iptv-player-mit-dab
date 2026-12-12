@@ -73,6 +73,7 @@ import dev.android.anotheriptvplayer.data.local.SeriesWithCategory
 import dev.android.anotheriptvplayer.data.local.VodStreamWithCategory
 import dev.android.anotheriptvplayer.model.Playlist
 import dev.android.anotheriptvplayer.model.PlaylistKind
+import dev.android.anotheriptvplayer.ui.LocalLogoStore
 import dev.android.anotheriptvplayer.ui.LocalPlaylistContentStore
 import dev.android.anotheriptvplayer.ui.LocalPlaylistModeStore
 import dev.android.anotheriptvplayer.ui.LocalPlaylistRepository
@@ -124,6 +125,8 @@ fun PlaylistDashboardScreen(
     val repository = LocalPlaylistRepository.current
     val store = LocalPlaylistContentStore.current
     val modeStore = LocalPlaylistModeStore.current
+    val logoStore = LocalLogoStore.current
+    val logoModel by logoStore.displayModel.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     val isMerged = playlistId == PlaylistModeStore.MERGED_PLAYLIST_ID
@@ -360,6 +363,7 @@ fun PlaylistDashboardScreen(
                     onHistory = onOpenHistory,
                     onSettings = { openTab(3) },
                     modifier = Modifier.padding(innerPadding),
+                    logoModel = logoModel,
                 )
             else ->
                 // Switch tabs directly rather than via HorizontalPager: even

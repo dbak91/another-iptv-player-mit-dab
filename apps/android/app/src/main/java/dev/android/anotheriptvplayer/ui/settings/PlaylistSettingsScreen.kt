@@ -56,6 +56,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +78,7 @@ import dev.android.anotheriptvplayer.networking.XtreamAuthResponse
 import dev.android.anotheriptvplayer.ui.LocalPlaylistContentStore
 import dev.android.anotheriptvplayer.ui.LocalPlaylistModeStore
 import dev.android.anotheriptvplayer.ui.LocalPlaylistRepository
+import dev.android.anotheriptvplayer.ui.components.AppLogoImage
 import dev.android.anotheriptvplayer.ui.components.tvFocusBorder
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -148,11 +150,16 @@ fun PlaylistSettingsBody(
     var showBackgroundCrop by remember { mutableStateOf(false) }
     var showPresetPicker by remember { mutableStateOf(false) }
     var showRotationPicker by remember { mutableStateOf(false) }
+    var showLogoPicker by remember { mutableStateOf(false) }
+    var showLogoPresetPicker by remember { mutableStateOf(false) }
+    var logoUploadError by remember { mutableStateOf(false) }
     var pendingFileSlotIndex by remember { mutableStateOf<Int?>(null) }
     var presetSlotIndex by remember { mutableStateOf<Int?>(null) }
     var cropSlotIndex by remember { mutableStateOf<Int?>(null) }
 
-    val backgroundStore = (context.applicationContext as AnotherIptvPlayerApp).backgroundStore
+    val app = context.applicationContext as AnotherIptvPlayerApp
+    val backgroundStore = app.backgroundStore
+    val logoStore = app.logoStore
     val pickBackground = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent(),
     ) { uri ->
@@ -169,6 +176,14 @@ fun PlaylistSettingsBody(
                 cropSlotIndex = null
                 showBackgroundCrop = true
             }
+        }
+    }
+    val pickLogo = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) scope.launch {
+            val saved = logoStore.setFromUri(uri)
+            logoUploadError = !saved
         }
     }
 
@@ -228,8 +243,10 @@ fun PlaylistSettingsBody(
             val rotationSlots by backgroundStore.rotationSlots.collectAsStateWithLifecycle()
             val rotationIntervalSeconds by backgroundStore.rotationIntervalSeconds.collectAsStateWithLifecycle()
             val activeRotationCount = rotationSlots.count { it != null }
+            val currentLogoSource by logoStore.source.collectAsStateWithLifecycle()
+            val autoCutOutWhite by logoStore.autoCutOutWhite.collectAsStateWithLifecycle()
 
-            // Appearance: static background or 2–4 image rotation.
+            // Appearance: background image(s) and app / club emblem.
             SettingsCard(title = "Appearance") {
                 ListItem(
                     headlineContent = { Text("Background image") },
@@ -248,6 +265,38 @@ fun PlaylistSettingsBody(
                     },
                     colors = clickableListItemColors(),
                     modifier = Modifier.clickableEnabled(true) { showBackgroundPicker = true },
+                )
+                Divider()
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_logo_title)) },
+                    supportingContent = {
+                        Text(
+                            stringResource(
+                                R.string.settings_logo_subtitle,
+                                logoSourceLabel(currentLogoSource),
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    trailingContent = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            AppLogoImage(
+                                model = currentLogoSource.toDisplayModel(),
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(6.dp)),
+                            )
+                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
+                        }
+                    },
+                    colors = clickableListItemColors(),
+                    modifier = Modifier.clickableEnabled(true) {
+                        logoUploadError = false
+                        showLogoPicker = true
+                    },
                 )
             }
 
@@ -397,6 +446,55 @@ fun PlaylistSettingsBody(
                         } else {
                             showBackgroundPicker = true
                         }
+                    },
+                )
+            }
+
+            if (showLogoPicker) {
+                LogoPickerDialog(
+                    currentSource = currentLogoSource,
+                    presetCount = logoStore.presets.size,
+                    autoCutOutWhite = autoCutOutWhite,
+                    uploadError = logoUploadError,
+                    onToggleAutoCutOutWhite = { enabled ->
+                        scope.launch { logoStore.setAutoCutOutWhite(enabled) }
+                    },
+                    onFromPresets = {
+                        logoUploadError = false
+                        showLogoPicker = false
+                        showLogoPresetPicker = true
+                    },
+                    onFromFiles = {
+                        logoUploadError = false
+                        pickLogo.launch("image/*")
+                    },
+                    onDefault = {
+                        logoUploadError = false
+                        scope.launch { logoStore.clear() }
+                        showLogoPicker = false
+                    },
+                    onDismiss = {
+                        logoUploadError = false
+                        showLogoPicker = false
+                    },
+                )
+            }
+
+            if (showLogoPresetPicker) {
+                LogoPresetDialog(
+                    presets = logoStore.presets,
+                    currentSource = currentLogoSource,
+                    onSelectDefault = {
+                        scope.launch { logoStore.clear() }
+                        showLogoPresetPicker = false
+                    },
+                    onSelectPreset = { uri ->
+                        scope.launch { logoStore.setPreset(uri) }
+                        showLogoPresetPicker = false
+                    },
+                    onDismiss = {
+                        showLogoPresetPicker = false
+                        showLogoPicker = true
                     },
                 )
             }

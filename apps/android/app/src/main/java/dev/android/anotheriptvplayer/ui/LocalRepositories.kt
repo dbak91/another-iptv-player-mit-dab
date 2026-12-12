@@ -6,6 +6,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import dev.android.anotheriptvplayer.data.FavoriteRepository
 import dev.android.anotheriptvplayer.data.HiddenCategoryStore
 import dev.android.anotheriptvplayer.data.LastPlaylistStore
+import dev.android.anotheriptvplayer.data.LogoStore
 import dev.android.anotheriptvplayer.data.PlayerPreferences
 import dev.android.anotheriptvplayer.data.PlaylistContentStore
 import dev.android.anotheriptvplayer.data.PlaylistModeStore
@@ -73,4 +74,8 @@ val LocalDeviceModeStore = staticCompositionLocalOf<DeviceModeStore> {
 
 val LocalPlaylistModeStore = staticCompositionLocalOf<PlaylistModeStore> {
     error("PlaylistModeStore not provided - wrap the UI in CompositionLocalProvider.")
+}
+
+val LocalLogoStore = staticCompositionLocalOf<LogoStore> {
+    error("LogoStore not provided - wrap the UI in CompositionLocalProvider.")
 }

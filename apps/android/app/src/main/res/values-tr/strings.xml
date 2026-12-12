@@ -233,4 +233,22 @@
     <string name="settings_device_mode_label">Cihaz modu</string>
     <string name="settings_device_mode_phone">Telefon / Tablet (TV moduna geçmek için dokunun)</string>
     <string name="settings_device_mode_tv">TV / Fire Stick (Telefona geçmek için dokunun)</string>
+
+    <!-- Logo setting -->
+    <string name="settings_logo_title">Logo ayarı</string>
+    <string name="settings_logo_subtitle">Geçerli: %1$s — ana ekranda ve açılış ekranında gösterilir.</string>
+    <string name="settings_logo_current">Geçerli: %1$s</string>
+    <string name="settings_logo_default_name">Varsayılan</string>
+    <string name="settings_logo_custom_name">Özel görsel</string>
+    <string name="settings_logo_splash_note">Ana ekran amblemini ve uygulama içi açılış ekranını günceller. Android başlatıcı simgesi çalışma zamanında değiştirilemez.</string>
+    <string name="settings_logo_upload_tip">İpucu: Şeffaf arka planlı kesilmiş bir PNG veya düz beyaz arka planlı kare bir görsel yükleyebilirsiniz — uygulama beyaz arka planı otomatik olarak keser.</string>
+    <string name="settings_logo_cutout_toggle">Düz beyaz arka planı kes</string>
+    <string name="settings_logo_cutout_toggle_subtitle">Yüklenen kare görsellerdeki düz beyaz kenarları otomatik kaldırır.</string>
+    <string name="settings_logo_choose_builtin">Hazır kulüp logosu seç</string>
+    <string name="settings_logo_choose_builtin_count">Hazır kulüp logosu seç (%1$d)</string>
+    <string name="settings_logo_upload">Kendi görselini yükle</string>
+    <string name="settings_logo_use_default">Varsayılan logoyu kullan</string>
+    <string name="settings_logo_preset_title">Kulüp logosu seç</string>
+    <string name="settings_logo_no_presets">Henüz hazır kulüp logosu eklenmemiş. Logo ayarından kendi görselini yükleyebilirsin.</string>
+    <string name="settings_logo_upload_error">Görsel yüklenemedi. Lütfen başka bir PNG, JPG veya WebP dosyası deneyin.</string>
 </resources>

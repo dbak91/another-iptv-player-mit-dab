@@ -22,11 +22,25 @@ This repository (`dbak91/another-iptv-player-mit-dab`) is an Android-only MIT fo
 | :---: | :---: |
 | ![Background image picker dialog](screenshots/background-picker.jpg) | ![Category order dialog](screenshots/category-order.jpg) |
 
+| Logo Setting & Club Crest Picker |
+| :---: |
+| ![Logo setting club crest picker](screenshots/logo-picker.jpg) |
+
 ---
 
 ## Enhancements & Bug Fixes
 
 ### Enhancements
+- **Logo setting (8 unofficial club crests + custom upload)** — under **Settings > Appearance > Logo setting**, replace the home screen emblem (displayed above **Settings** on the main tile screen) and the in-app launch splash on restart. Choose from 8 built-in unofficial club crests:
+  - **London FC Crest** (`london-fc-crest`)
+  - **Manchester Blue Crest** (`manchester-blue-crest`)
+  - **Manchester Red Crest** (`manchester-red-crest`)
+  - **Merseyside Blue Crest** (`merseyside-blue-crest`)
+  - **Merseyside Red Crest** (`merseyside-red-crest`)
+  - **North East London Crest** (`north-east-london-crest`)
+  - **Tyneside Crest** (`tyneside-crest`)
+  - **West Midlands Village Crest** (`west-midlands-village-crest`)
+  - Or **Upload your own image** — supports transparent cut-out PNGs as well as square images on a plain white background, with automatic edge flood-fill white background cut-out (toggleable in the dialog). *(Android's system launcher icon cannot be changed at runtime.)*
 - **Multi-playlist support (up to 3 playlists)** — after picking Phone/Tablet or TV / Fire Stick on first launch, choose **Single Playlist** (standard flow) or **Multi-Playlist (up to 3)**. Add up to 3 Xtream or M3U playlists and pick either:
   - **Manual Switcher** — switch between playlists anytime from the top-right corner of the app.
   - **Attempt Merge** — combine 2 or 3 playlists into one unified Live TV / Movies / Series catalog with round-robin interleaving (each playlist's `#1` category/item comes before any `#2`, etc.), compact `#1` / `#2` / `#3` source badges on every category and channel/item, and a choice between **Attempt Fuzzy Match** (word-order-agnostic, typo-tolerant matching — e.g. `Entertainment UK` ↔ `UK Entertainment` — ignoring separators/quality tags while keeping distinct region tokens like `UK` vs `US` separate) and **Strict Exact Match Only** for category merging.
@@ -35,6 +49,7 @@ This repository (`dbak91/another-iptv-player-mit-dab`) is an Android-only MIT fo
 - **Staggered search filtering** — avoids re-filtering on every keystroke to keep older Firesticks smooth (filtering begins at the 4th character and updates every 2 additional characters).
 
 ### Bug Fixes
+- **Xtream playlist save navigation** — fixed a Jetpack Navigation Compose `popUpTo` overload resolution issue (`Destination with route String cannot be found`) when saving a new Xtream playlist in single-playlist mode.
 - **Fire TV D-pad navigation** — fixed remote navigation in the Movies, Series, and playlist setup screens.
 - **Black screen on some videos** — fixed playback / hardware-codec fallback handling for older pre-4K Max Firesticks.
 - **Screensaver during playback** — fixed the Android / Fire TV screensaver engaging mid-playback by keeping the screen awake while video is actively playing (while still allowing sleep when paused or completed).
@@ -48,7 +63,7 @@ This repository (`dbak91/another-iptv-player-mit-dab`) is an Android-only MIT fo
 - **Playback** — Native `libmpv` engine (JNI): HDR tone-mapping, hardware/software codec fallback detection, PiP, background audio, offline downloads, continue watching, auto play next, touch gestures, and aspect-ratio modes.
 - **TV & Remote** — Phone/Tablet and TV / Fire Stick mode with D-pad focus navigation across playlists, forms, browsing, and playback.
 - **Tracks & Subtitles** — Per-item video/audio/subtitle memory; subtitle styling, timing offset, and external `.srt`.
-- **Appearance** — Customizable background image (built-in presets or device image picker with pan/zoom crop).
+- **Appearance** — Customizable background image (built-in presets, 2–4 image rotation, or device image picker with pan/zoom crop) and **Logo setting** (8 built-in unofficial club crests or custom image upload with automatic plain-white background cut-out).
 - **Privacy** — 10+ languages, no ads, no analytics, no tracking.
 
 ---

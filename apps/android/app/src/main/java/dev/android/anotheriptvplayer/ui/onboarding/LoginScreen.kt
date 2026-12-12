@@ -1,6 +1,5 @@
 package dev.android.anotheriptvplayer.ui.onboarding
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,9 +34,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -48,8 +48,10 @@ import dev.android.anotheriptvplayer.data.DefaultXtreamConfig
 import dev.android.anotheriptvplayer.model.Playlist
 import dev.android.anotheriptvplayer.model.PlaylistKind
 import dev.android.anotheriptvplayer.networking.XtreamApiClient
+import dev.android.anotheriptvplayer.ui.LocalLogoStore
 import dev.android.anotheriptvplayer.ui.LocalPlaylistContentStore
 import dev.android.anotheriptvplayer.ui.LocalPlaylistRepository
+import dev.android.anotheriptvplayer.ui.components.AppLogoImage
 import dev.android.anotheriptvplayer.ui.components.SavingOverlay
 import kotlinx.coroutines.launch
 
@@ -62,6 +64,7 @@ import kotlinx.coroutines.launch
 fun LoginScreen(onSignedIn: (playlistId: String) -> Unit) {
     val repository = LocalPlaylistRepository.current
     val contentStore = LocalPlaylistContentStore.current
+    val logoModel by LocalLogoStore.current.displayModel.collectAsState()
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
 
@@ -130,10 +133,11 @@ fun LoginScreen(onSignedIn: (playlistId: String) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.badge),
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
+                    AppLogoImage(
+                        model = logoModel,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(12.dp)),
                     )
                     Text(
                         text = "Sign in",

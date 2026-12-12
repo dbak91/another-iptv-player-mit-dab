@@ -9,6 +9,7 @@ import dev.android.anotheriptvplayer.data.DownloadStorage
 import dev.android.anotheriptvplayer.data.FavoriteRepository
 import dev.android.anotheriptvplayer.data.HiddenCategoryStore
 import dev.android.anotheriptvplayer.data.LastPlaylistStore
+import dev.android.anotheriptvplayer.data.LogoStore
 import dev.android.anotheriptvplayer.data.M3uContentStore
 import dev.android.anotheriptvplayer.data.M3uFavoriteStore
 import dev.android.anotheriptvplayer.data.M3uImporter
@@ -120,6 +121,9 @@ class AnotherIptvPlayerApp : Application() {
 
     /** User-chosen background image shown behind every screen. */
     val backgroundStore: BackgroundStore by lazy { BackgroundStore(this) }
+
+    /** User-chosen app logo / club emblem shown on the home screen & launch splash. */
+    val logoStore: LogoStore by lazy { LogoStore(this) }
 
     /** User's preferred Live TV category order, kept per playlist. */
     val categoryOrderStore: CategoryOrderStore by lazy { CategoryOrderStore(this) }

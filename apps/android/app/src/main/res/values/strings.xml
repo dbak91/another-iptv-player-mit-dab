@@ -271,4 +271,22 @@
     <string name="merge_strategy_exact_subtitle">Only merges categories whose names match identically.</string>
     <string name="settings_merge_strategy_fuzzy">Category matching: Attempt fuzzy match (tap for exact)</string>
     <string name="settings_merge_strategy_exact">Category matching: Strict exact match only (tap for fuzzy)</string>
+
+    <!-- Logo setting -->
+    <string name="settings_logo_title">Logo setting</string>
+    <string name="settings_logo_subtitle">Current: %1$s — shown on home screen and launch splash.</string>
+    <string name="settings_logo_current">Current: %1$s</string>
+    <string name="settings_logo_default_name">Default</string>
+    <string name="settings_logo_custom_name">Custom image</string>
+    <string name="settings_logo_splash_note">Updates the main screen emblem and the in-app launch splash on restart. Android\'s system launcher icon cannot be changed at runtime.</string>
+    <string name="settings_logo_upload_tip">Tip: Upload a cut-out transparent PNG, or a square image on a plain white background — the app will cut out the white background automatically.</string>
+    <string name="settings_logo_cutout_toggle">Cut out plain white background</string>
+    <string name="settings_logo_cutout_toggle_subtitle">Automatically removes solid white borders on uploaded logos.</string>
+    <string name="settings_logo_choose_builtin">Choose built-in club logo</string>
+    <string name="settings_logo_choose_builtin_count">Choose built-in club logo (%1$d)</string>
+    <string name="settings_logo_upload">Upload your own image</string>
+    <string name="settings_logo_use_default">Use default logo</string>
+    <string name="settings_logo_preset_title">Choose a club logo</string>
+    <string name="settings_logo_no_presets">No built-in club logos bundled yet. You can upload your own image from Logo setting.</string>
+    <string name="settings_logo_upload_error">Could not load that image. Please try another PNG, JPG, or WebP file.</string>
 </resources>

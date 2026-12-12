@@ -1,6 +1,5 @@
 package dev.android.anotheriptvplayer.ui.dashboard
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,11 +39,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.android.anotheriptvplayer.R
+import dev.android.anotheriptvplayer.ui.components.AppLogoImage
 import dev.android.anotheriptvplayer.ui.theme.SmartersAccentSoft
 
 /**
@@ -62,6 +61,7 @@ fun HomeTiles(
     onHistory: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    logoModel: Any = R.drawable.badge,
 ) {
     val liveFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { liveFocus.requestFocus() } }
@@ -111,12 +111,12 @@ fun HomeTiles(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(
-                painter = painterResource(R.drawable.badge),
-                contentDescription = null,
+            val logoShape = if (logoModel == R.drawable.badge) CircleShape else RoundedCornerShape(12.dp)
+            AppLogoImage(
+                model = logoModel,
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(CircleShape),
+                    .clip(logoShape),
             )
             val small = Modifier
                 .weight(1f)

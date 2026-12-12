@@ -2,7 +2,11 @@ package dev.android.anotheriptvplayer
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,12 +25,14 @@ import dev.android.anotheriptvplayer.player.PlayerActivityState
 import dev.android.anotheriptvplayer.ui.AppNavigation
 import dev.android.anotheriptvplayer.data.DeviceMode
 import dev.android.anotheriptvplayer.ui.components.AppBackground
+import dev.android.anotheriptvplayer.ui.components.LaunchLogoSplash
 import dev.android.anotheriptvplayer.ui.LocalDeviceMode
 import dev.android.anotheriptvplayer.ui.LocalDeviceModeStore
 import dev.android.anotheriptvplayer.ui.onboarding.DeviceModeScreen
 import dev.android.anotheriptvplayer.ui.LocalFavoriteRepository
 import dev.android.anotheriptvplayer.ui.LocalHiddenCategoryStore
 import dev.android.anotheriptvplayer.ui.LocalLastPlaylistStore
+import dev.android.anotheriptvplayer.ui.LocalLogoStore
 import dev.android.anotheriptvplayer.ui.LocalPlayerPreferences
 import dev.android.anotheriptvplayer.ui.LocalPlaylistContentStore
 import dev.android.anotheriptvplayer.ui.LocalPlaylistModeStore
@@ -34,6 +40,7 @@ import dev.android.anotheriptvplayer.ui.LocalPlaylistRepository
 import dev.android.anotheriptvplayer.ui.LocalSeriesRepository
 import dev.android.anotheriptvplayer.ui.LocalVodRepository
 import dev.android.anotheriptvplayer.ui.theme.AnotherIptvPlayerTheme
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
 
@@ -44,6 +51,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as AnotherIptvPlayerApp
+        val showCustomSplashOnLaunch = savedInstanceState == null && app.logoStore.hasCustomLogo
+        if (showCustomSplashOnLaunch && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Dismiss the OS pre-launch icon immediately so our chosen logo
+            // splash takes over cleanly on restart.
+            splashScreen.setOnExitAnimationListener { splashView -> splashView.remove() }
+        }
         setContent {
             AnotherIptvPlayerTheme {
                 // Push brightness-override changes onto the window. Setting
@@ -58,6 +71,14 @@ class MainActivity : ComponentActivity() {
                         }
                 }
                 val deviceMode by app.deviceModeStore.mode.collectAsState()
+                val logoModel by app.logoStore.displayModel.collectAsState()
+                var showLaunchSplash by rememberSaveable { mutableStateOf(showCustomSplashOnLaunch) }
+                LaunchedEffect(showLaunchSplash) {
+                    if (showLaunchSplash) {
+                        delay(900L)
+                        showLaunchSplash = false
+                    }
+                }
                 CompositionLocalProvider(
                     LocalDeviceMode provides (deviceMode ?: DeviceMode.Mobile),
                     LocalDeviceModeStore provides app.deviceModeStore,
@@ -71,6 +92,7 @@ class MainActivity : ComponentActivity() {
                     LocalLastPlaylistStore provides app.lastPlaylistStore,
                     LocalPlayerActivityState provides playerState,
                     LocalPlayerPreferences provides app.playerPreferences,
+                    LocalLogoStore provides app.logoStore,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         AppBackground(store = app.backgroundStore)
@@ -89,6 +111,10 @@ class MainActivity : ComponentActivity() {
                                 AppNavigation()
                             }
                         }
+                        LaunchLogoSplash(
+                            logoModel = logoModel,
+                            visible = showLaunchSplash,
+                        )
                     }
                 }
             }
