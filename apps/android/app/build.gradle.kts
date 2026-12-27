@@ -18,12 +18,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.android.anotheriptvplayer.mit"
+        applicationId = "uk.co.dbak91.anotheriptvplayer"
         // 22 = Fire OS 5 (Fire TV Stick 2nd gen). libmpv is built for API 21.
         minSdk = 22
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.3.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -53,7 +53,17 @@ android {
     }
 
     signingConfigs {
-        if (keystoreProps.isNotEmpty()) {
+        val dbakKsFile = rootProject.file("../../release-signing/anotheriptvplayer-release.p12")
+        val dbakPass = System.getenv("ANOTHERIPTVPLAYER_SIGNING_PASSWORD")
+        if (dbakKsFile.exists() && !dbakPass.isNullOrBlank()) {
+            create("release") {
+                storeFile = dbakKsFile
+                storeType = "PKCS12"
+                storePassword = dbakPass
+                keyAlias = "anotheriptvplayer-release"
+                keyPassword = dbakPass
+            }
+        } else if (keystoreProps.isNotEmpty()) {
             create("release") {
                 storeFile = file(keystoreProps.getProperty("storeFile"))
                 storePassword = keystoreProps.getProperty("storePassword")

@@ -26,3 +26,5 @@ apps/android/.kotlin/
 # Signed release binaries live only in releases/ for VirusTotal & GitHub Releases
 /releases/
 /dist/
+/release-signing/
+/artifacts/

@@ -2,6 +2,12 @@
 
 A free, open-source native Android and Fire TV IPTV player for Xtream Codes and M3U/M3U8 playlists — live TV, movies, and series. No analytics, no telemetry, no ads.
 
+- **Publisher Website:** [dbak91.co.uk](https://dbak91.co.uk/)
+- **Android Package ID:** `uk.co.dbak91.anotheriptvplayer`
+- **Releases:** [GitHub Releases](https://github.com/dbak91/another-iptv-player-mit-dab/releases/latest) (signed under `dbak91.co.uk`, with SHA-256 checksums)
+
+> **Upgrading from v1.3 or earlier:** From v1.3.1 onward, this fork uses the `uk.co.dbak91.anotheriptvplayer` package ID and a dedicated `dbak91.co.uk` release signing key. Please uninstall any earlier `dev.android.anotheriptvplayer.mit` build before installing v1.3.1+.
+
 This repository (`dbak91/another-iptv-player-mit-dab`) is an Android-only MIT fork of [`bsogulcan/another-iptv-player`](https://github.com/bsogulcan/another-iptv-player) with UX improvements and Fire TV bug fixes.
 
 > **Note:** Not an IPTV provider — it hosts, sells, and distributes nothing. Bring your own Xtream Codes credentials or M3U/M3U8 playlist (URL or local file).
